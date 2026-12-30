@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed,ref,onMounted,onBeforeUnmount,watch,nextTick,defineAsyncComponent} from 'vue'
 import gsap from 'gsap'
+import FilmCover from './FilmCover.vue'
 import NewYear from './NewYear.vue'
 import Hook from './Hook.vue'
 import {lexicon,chapters,shots,starts,duration,picture,media} from './story'
@@ -15,6 +16,9 @@ function pin(i:number){return {left:((sites[i][0]-107)/18*100)+'%',top:((39-site
 const enabled=(window as Window & {MR_NEW_YEAR?:boolean}).MR_NEW_YEAR!==false
 const intro=ref(enabled),index=ref(0),elapsed=ref(0),playing=ref(true),menu=ref(false),zoom=ref('')
 const browsing=ref(false),finished=ref(false)
+// 首次播放获准前不挂载片头或主片，避免等待点击时耗掉祝福时长。
+const entry=ref<'checking'|'cover'|'started'>('checking')
+const retry=ref(false)
 const musicWanted=ref(true),blocked=ref(false)
 const sound=computed(()=>musicWanted.value&&!blocked.value)
 watch(menu,visible=>{if(!visible){mapOpen.value=false;glossary.value=false}})
@@ -39,8 +43,8 @@ const isApp=computed(()=>apps.includes(shot.value.id))
 const isScreen=computed(()=>isApp.value||['long','cheng'].includes(shot.value.id))
 const altImage=computed(()=>!!shot.value.detail&&progress.value>.57&&['iron','logistics'].includes(shot.value.id))
 const hidden=ref(document.hidden)
-const running=computed(()=>!intro.value&&playing.value&&!menu.value&&!zoom.value&&!hidden.value)
-const musicActive=computed(()=>musicWanted.value&&!hidden.value&&(intro.value||browsing.value||running.value))
+const running=computed(()=>entry.value==='started'&&!intro.value&&playing.value&&!menu.value&&!zoom.value&&!hidden.value)
+const musicActive=computed(()=>musicWanted.value&&!hidden.value&&(entry.value!=='started'||intro.value||browsing.value||running.value))
 const modeAction=computed(()=>browsing.value?'切换到自动演播':'切换到自由浏览')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const allowFull=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled
@@ -103,21 +107,57 @@ function toggle(){
 }
 /** 浏览器拦截与用户主动静音分别记录，过期的播放请求不覆盖新状态。 */
 let playRequest=0
-/** 进入页面即尝试播放；自由浏览、选片和单镜结束均不打断配乐。 */
-function syncMusic(){
+let waitTimer=0
+/** 只放行一次。关闭节日片头时，从主片第一帧开始。 */
+function startFilm(){
+ if(entry.value==='started')return
+ entry.value='started'
+ last=performance.now()
+ if(!intro.value)void animateShot()
+}
+/** 音频不可用时保留重试入口，观众也可明确选择静音观看。 */
+function startSilent(){
+ musicWanted.value=false
+ startFilm()
+}
+/** 首次进站先等播放结果，点击封面时在手势事件内直接调用 play。 */
+function syncMusic(fromCover=false){
  const audio=control.value
  if(!audio)return
+ if(entry.value==='cover'&&musicActive.value&&!fromCover)return
+ clearTimeout(waitTimer)
  const request=++playRequest
  if(!musicActive.value){audio.pause();return}
+ if(fromCover&&audio.error)audio.load()
  audio.volume=.58
+ // 网络过慢时提供可操作的入口，点过后仍无响应也允许继续观看。
+ if(entry.value!=='started')waitTimer=window.setTimeout(()=>{
+  if(request!==playRequest)return
+  if(!audio.paused&&audio.currentTime>0){startFilm();return}
+  playRequest++
+  audio.pause()
+  blocked.value=true
+  retry.value=true
+  entry.value='cover'
+ },6000)
  void audio.play().then(()=>{
-  if(request===playRequest)blocked.value=false
- }).catch(()=>{
-  if(request===playRequest&&audio.paused)blocked.value=true
+  if(request!==playRequest)return
+  clearTimeout(waitTimer)
+  blocked.value=false
+  startFilm()
+ }).catch(error=>{
+  if(request!==playRequest)return
+  clearTimeout(waitTimer)
+  blocked.value=audio.paused
+  if(entry.value!=='started'){
+   retry.value=fromCover||error.name!=='NotAllowedError'
+   entry.value='cover'
+  }
  })
 }
 /** 首次有效交互时再同步尝试，音量键由自身处理，避免一次点击反向切换。 */
 function unlockMusic(event:Event){
+ if(entry.value!=='started')return
  if((event.target as Element)?.closest?.('[data-audio]'))return
  if(musicActive.value&&control.value?.paused)syncMusic()
 }
@@ -169,6 +209,14 @@ function readFull(){full.value=!!document.fullscreenElement}
 function visibility(){hidden.value=document.hidden;last=performance.now()}
 /** 提供演播常用快捷键，弹窗优先退出。 */
 function keys(e:KeyboardEvent){
+ if(entry.value!=='started'){
+  if((e.target as Element)?.closest?.('.silent-entry'))return
+  if(entry.value==='cover'&&!e.repeat&&(e.key==='Enter'||e.code==='Space')){
+   e.preventDefault()
+   syncMusic(true)
+  }
+  return
+ }
  if(e.key==='Escape'){glossary.value=false;menu.value=false;zoom.value='';if(intro.value)begin();return}
  if(intro.value||menu.value||zoom.value)return
  if(e.target instanceof HTMLInputElement&&e.key.startsWith('Arrow'))return
@@ -178,34 +226,41 @@ function keys(e:KeyboardEvent){
 }
 /** 桌面滚轮每次手势只翻一个镜头。 */
 function wheel(e:WheelEvent){
- if(menu.value||zoom.value||intro.value||e.ctrlKey||Math.abs(e.deltaY)<22||performance.now()-lastWheel<760)return
+ if(entry.value!=='started'||menu.value||zoom.value||intro.value||e.ctrlKey||Math.abs(e.deltaY)<22||performance.now()-lastWheel<760)return
  lastWheel=performance.now();jump(Math.min(shots.length-1,index.value+Math.sign(e.deltaY)))
 }
 /** 交互控件与三维模型接管自身手势。 */
 function touch(e:TouchEvent){swipe=(e.target as Element).closest('button,input,.world,.overlay')||e.touches.length!==1?null:[e.touches[0].clientX,e.touches[0].clientY]}
 /** 兼容手机横滑和竖滑翻镜头。 */
 function swipeEnd(e:TouchEvent){
- if(!swipe||intro.value||menu.value||zoom.value)return
+ if(entry.value!=='started'||!swipe||intro.value||menu.value||zoom.value)return
  const dx=swipe[0]-e.changedTouches[0].clientX,dy=swipe[1]-e.changedTouches[0].clientY
  const d=Math.abs(dx)>Math.abs(dy)?dx:dy;swipe=null
  if(Math.abs(d)>45)jump(Math.min(shots.length-1,index.value+Math.sign(d)))
 }
 watch(index,animateShot)
-watch(musicActive,syncMusic)
+watch(musicActive,()=>syncMusic())
 watch(running,()=>{syncVideo();if(!running.value&&elapsed.value<1.4){animFloor=1.4;tween?.time(1.4)}})
 onMounted(()=>{
  syncMusic()
  window.addEventListener('keydown',keys);document.addEventListener('visibilitychange',visibility);document.addEventListener('fullscreenchange',readFull)
- frame=requestAnimationFrame(tick);if(!intro.value)void animateShot()
+ frame=requestAnimationFrame(tick)
 })
-onBeforeUnmount(()=>{cancelAnimationFrame(frame);tween?.kill();window.removeEventListener('keydown',keys);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('fullscreenchange',readFull)})
+onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(frame);tween?.kill();window.removeEventListener('keydown',keys);document.removeEventListener('visibilitychange',visibility);document.removeEventListener('fullscreenchange',readFull)})
 </script>
 
 <template>
 <main @click.capture="unlockMusic" @keydown.capture="unlockMusic" @wheel="wheel" @touchstart.passive="touch" @touchend.passive="swipeEnd" :class="{paused:!running}">
  <audio ref="control" preload="auto" loop :src="media('rise.mp3')"></audio>
- <NewYear v-if="intro" @done="begin"/>
- <button v-if="intro" data-audio class="newSound" @click="toggleSound">{{sound?'关闭音乐':'开启音乐'}}　♫</button>
+ <div v-if="entry==='checking'" class="checking" aria-label="正在加载影片"></div>
+ <template v-else-if="entry==='cover'">
+  <FilmCover :festival="enabled" @enter="syncMusic(true)"/>
+  <button v-if="retry" class="silent-entry" @click="startSilent">配乐暂不可用，静音观看</button>
+ </template>
+ <template v-else-if="intro">
+  <NewYear @done="begin"/>
+  <button data-audio class="newSound" @click="toggleSound">{{sound?'关闭音乐':'开启音乐'}}　♫</button>
+ </template>
  <template v-else>
  <header>
   <div class="identity">
@@ -327,3 +382,9 @@ onBeforeUnmount(()=>{cancelAnimationFrame(frame);tween?.kill();window.removeEven
  </template>
 </main>
 </template>
+<style scoped>
+.checking{position:absolute;inset:0;background:#06182e}
+.checking:after{content:'正在加载影片…';position:absolute;inset:0;display:grid;place-items:center;color:#fff;animation:waiting .35s .5s both}
+@keyframes waiting{from{opacity:0}to{opacity:1}}
+.silent-entry{position:absolute;right:5%;bottom:calc(3% + env(safe-area-inset-bottom));color:white;background:#06182eeb;border:1px solid #fff8;border-radius:25px;padding:10px 18px;font-size:14px}
+</style>

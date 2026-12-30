@@ -3,7 +3,9 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 mkdirSync('output/play',{recursive:true})
-const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']})
+// 封面用真实默认策略，另一路显式模拟已获有声播放许可的环境。
+const cover=process.argv.includes('--cover')
+const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader',...(cover?[]:['--autoplay-policy=no-user-gesture-required'])]})
 
 /** 真实时间离线播放，不跳片、不改速，轮询字幕与媒体进度。 */
 async function watchFilm(width,height){
@@ -11,7 +13,18 @@ async function watchFilm(width,height){
  const errors=[],seen=new Set()
  page.on('pageerror',e=>errors.push(e.message))
  await page.goto(pathToFileURL('dist/冕锐科技产品展示.html').href)
+ if(cover){
+  const enter=page.getByRole('button',{name:'开启 2027 新征程'})
+  await enter.waitFor()
+  await page.waitForTimeout(15000)
+  assert.equal(await page.locator('.stage,.festival').count(),0)
+  assert.equal(await page.locator('audio').evaluate(a=>a.currentTime),0)
+  if(width<600)await enter.tap()
+  else await enter.click()
+ }
  await page.locator('.nova').waitFor()
+ assert.equal(await page.locator('.film-cover').count(),0)
+ assert(await page.locator('audio').evaluate(a=>!a.paused&&!a.muted&&a.currentTime<1))
  const start=Date.now()
  let last='',movie=0,audio=0,loops=0,gl=false
  while(Date.now()-start<230000){

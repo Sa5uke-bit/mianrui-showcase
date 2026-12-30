@@ -24,14 +24,31 @@ async function check(browser,mobile,permitted){
   return !audio.paused&&!audio.muted&&audio.volume>0&&audio.currentTime>.25
  })
  try{
+  // 用节点记录核实已获许可的页面连一帧封面也未插入。
+  await p.addInitScript(()=>{
+   window.coverSeen=false
+   new MutationObserver(records=>{
+    for(const record of records)for(const node of record.addedNodes){
+     if(node.matches?.('.film-cover')||node.querySelector?.('.film-cover'))window.coverSeen=true
+    }
+   }).observe(document,{subtree:true,childList:true})
+  })
   await p.goto(permitted?pathToFileURL('dist/冕锐科技产品展示.html').href:base)
-  await p.locator('.festival').waitFor()
   if(!permitted){
-   await p.getByText('开启音乐',{exact:false}).waitFor()
+   await p.getByRole('button',{name:'开启 2027 新征程'}).waitFor()
+   await p.keyboard.press('ArrowRight')
+   await p.mouse.wheel(0,200)
+   await p.waitForTimeout(1100)
+   assert.equal(await p.locator('.stage,.festival').count(),0)
    assert(await p.locator('audio').evaluate(a=>a.paused&&a.currentTime===0))
-   await press('.festival')
+   await p.screenshot({path:'output/modes/'+width+'-cover.jpg',quality:92})
+   await press(mobile?'.film-cover':'.premiere')
   }
+  await p.locator('.festival').waitFor()
+  assert.equal(await p.evaluate(()=>window.coverSeen),!permitted)
+  assert.equal(await p.locator('.film-cover').count(),0)
   await music()
+  assert(await p.locator('audio').evaluate(a=>a.currentTime<1.5))
   await press('.skip')
   await press('.mode')
   await p.getByLabel('切换到自动演播').waitFor()

@@ -17,9 +17,24 @@ async function check(width,height,offline=false){
  p.on('request',req=>{if(offline&&req.url().startsWith('http'))errors.push('离线请求'+req.url())})
  if(!offline)await p.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.MR_NEW_YEAR=false'}))
  await p.goto(offline?pathToFileURL('dist/冕锐科技产品展示.html').href:base,{waitUntil:'domcontentloaded'})
+ // 不改 Chrome 的默认播放策略，网页非节日版也要能从封面进入。
+ await p.locator('.film-cover,.festival,.stage').first().waitFor()
+ const cover=p.locator('.film-cover')
+ if(await cover.isVisible()){
+  assert.equal(await cover.getAttribute('aria-label'),offline?'开启 2027 新征程':'播放冕锐科技宣传片')
+  await cover.locator('img').evaluate(el=>el.decode())
+  await p.waitForTimeout(950)
+  await p.screenshot({path:'output/checks/cover-'+width+'.jpg',quality:90})
+  assert(await cover.evaluate(el=>{
+   const box=el.querySelector('.premiere').getBoundingClientRect()
+   const line=el.querySelector('.headline').getBoundingClientRect()
+   return box.right<=innerWidth&&box.bottom<innerHeight&&line.top>0&&line.right<=innerWidth
+  }))
+  if(width<600)await cover.tap()
+  else await cover.click()
+ }
  if(offline){
   await p.locator('.nova').waitFor()
-  await p.locator('.festival').click()
   await p.waitForFunction(()=>document.querySelector('audio').currentTime>.5)
   await p.waitForTimeout(1350)
   assert.equal(await p.locator('.nova').evaluate(el=>getComputedStyle(el).opacity),'1')
