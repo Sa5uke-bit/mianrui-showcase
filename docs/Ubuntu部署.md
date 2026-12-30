@@ -2,7 +2,30 @@
 
 这是静态网站。Vue 3、TypeScript、GSAP 和 Three.js 负责页面、动画与三维交互，Vite 负责构建。镜头脚本和素材随仓库提供。运行时只需静态文件服务，无需应用后端、数据库或模型密钥。页面内的钢灵回答与业务数据来自事先整理的演练素材，不能用宣传页验证生产系统的实际执行过程。
 
-## 先确定谁能访问
+## 现有云主机的本机预览
+
+2026-12-31（服务器北京时间）已按内部验证范围部署 main 的 dad7591，仅在服务器本机监听 `127.0.0.1:8088`。由已有 systemd 管理的 Nginx 提供静态文件。现场配置 `/etc/nginx/conf.d/mianrui-showcase.conf` 使用 `listen 127.0.0.1:8088;`。**不要用仓库中监听所有网卡的示例覆盖此配置。** 当前无外部预览入口。开放访问须另行确认。
+
+服务器已有 GitHub SSH 身份可读取本仓库。沿用部署用户登录并在服务器检查现状即可，无需重新克隆、安装或新增密钥。
+
+```bash
+cd "$HOME/mianrui-showcase"
+git status -sb
+readlink /var/www/mianrui-showcase/current
+ss -lnt 'sport = :8088'
+curl -fsSI http://127.0.0.1:8088/
+```
+
+本机预览更新沿用当前 Node 和限额构建，先确认 main 是计划发布的版本，再在服务器执行。构建任务结束后仅 Nginx 提供网页。
+
+```bash
+cd "$HOME/mianrui-showcase" &&
+. "$HOME/.nvm/nvm.sh" &&
+nvm use 26.15.0 &&
+RAYON_NUM_THREADS=1 npm_config_maxsockets=6 systemd-run --user --scope --quiet -p MemoryMax=384M -p CPUQuota=70% nice -n 12 bash scripts/update.sh
+```
+
+## 其他环境首次部署前先确定谁能访问
 
 GitHub 私有仓库只控制源码读取权限。Nginx 示例不含登录功能。内部试看时先把端口限制在公司出口 IP、VPN 或指定测试来源，确认人员范围再开放。手机用移动数据时可能不在允许范围内。公网 IP 的 HTTP 地址不提供传输加密，敏感内容宜走受控内网或 VPN。对外发布前另核对客户素材授权、业务数据及服务器所在地区的接入要求。
 
