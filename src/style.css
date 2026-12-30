@@ -21,11 +21,18 @@ nav button[aria-current=true]:after{content:'';position:absolute;bottom:0;left:1
 .tools svg,.controls svg{width:56%;height:56%;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 footer{bottom:0;height:var(--foot);gap:2vw;background:linear-gradient(transparent,#f7fcffeb 31%,#eff8ff);padding-top:1.3vh}
 .controls .play{background:var(--blue);border-radius:50%;color:white;box-shadow:0 5px 18px #006adc3a}
-.trackbox{flex:1;position:relative;height:38px;display:flex;align-items:center}
-.trackbox input{width:100%;position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;touch-action:none}
-.track{height:5px;background:#b7d1e6;width:100%;position:relative;border-radius:6px;overflow:hidden}
+/* 轨道两端各留半个圆点，让填色和分段对齐原生滑块的实际行程。 */
+.trackbox{--thumb:clamp(16px,1.28vw,24px);--halo:0 1px 5px #004c9c66,0 0 0 3px #0878ea22;flex:1;position:relative;height:44px;display:flex;align-items:center}
+.trackbox input{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:100%;background:transparent;border:0;padding:0;margin:0;cursor:pointer;touch-action:none}
+.trackbox input:is(:active,:focus-visible){--halo:0 1px 5px #004c9c66,0 0 0 6px #0878ea33;outline:none}
+.trackbox input::-webkit-slider-thumb{-webkit-appearance:none;box-sizing:border-box;width:var(--thumb);height:var(--thumb);border:2px solid white;border-radius:50%;background:#006adc;box-shadow:var(--halo)}
+.trackbox input::-moz-range-thumb{box-sizing:border-box;width:var(--thumb);height:var(--thumb);border:2px solid white;border-radius:50%;background:#006adc;box-shadow:var(--halo)}
+.track{height:6px;background:#b7d1e6;flex:1;margin-inline:calc(var(--thumb)/2);position:relative;border-radius:6px;overflow:hidden}
 .traveled{height:100%;background:#0878ea}
-.track i{position:absolute;top:0;background:#eff8ff;width:2px;height:100%}
+.track i{position:absolute;top:0;background:#eff8ff99;width:1px;height:100%}
+.track i:first-of-type{display:none}
+.track .chapter{width:2px;background:#f7fcff}
+@media(max-width:560px){.track i:not(.chapter){display:none}}
 .position{font-weight:bold;color:#15548d;padding-left:2vw;border-left:1px solid #acc9e1}
 .time,.position{font-size:clamp(13px,1.1vw,24px);white-space:nowrap}
 .time{font-variant-numeric:tabular-nums;font-family:Arial;font-weight:600}.time span{color:#517699;font-weight:400}
@@ -43,10 +50,7 @@ h1 em{font-style:normal;color:var(--blue);background:linear-gradient(95deg,#0557
 .cta span{margin-left:1.5em}
 .endActions{display:flex;align-items:center;gap:1.2vw;white-space:nowrap}
 .endActions .replay{background:#f8fcffed;color:#095eb6;box-shadow:inset 0 0 0 1px #5a9ddc}
-.mode{font-size:clamp(13px,1.1vw,22px);color:#075db3;white-space:nowrap;padding:9px 0;font-weight:600}
-.mode span{font-size:1.16em;margin-left:.15em}
 @media(max-width:560px){
- .mode{font-size:12px}
  .time span{display:none}
  .endActions{gap:3vw}
  .endActions .cta span{margin-left:.5em}

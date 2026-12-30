@@ -15,7 +15,8 @@ const sites=[
 function pin(i:number){return {left:((sites[i][0]-107)/18*100)+'%',top:((39-sites[i][1])/21*100)+'%'}}
 const enabled=(window as Window & {MR_NEW_YEAR?:boolean}).MR_NEW_YEAR!==false
 const intro=ref(enabled),index=ref(0),elapsed=ref(0),playing=ref(true),menu=ref(false),zoom=ref('')
-const browsing=ref(false),finished=ref(false)
+// 只有片尾选看才在每个镜头结束时停留，演播中跳转始终沿用播放或暂停状态。
+const browsing=ref(false),finished=ref(false),scrubbing=ref(false)
 // 首次播放获准前不挂载片头或主片，避免等待点击时耗掉祝福时长。
 const entry=ref<'checking'|'cover'|'started'>('checking')
 const retry=ref(false)
@@ -44,8 +45,9 @@ const isScreen=computed(()=>isApp.value||['long','cheng'].includes(shot.value.id
 const altImage=computed(()=>!!shot.value.detail&&progress.value>.57&&['iron','logistics'].includes(shot.value.id))
 const hidden=ref(document.hidden)
 const running=computed(()=>entry.value==='started'&&!intro.value&&playing.value&&!menu.value&&!zoom.value&&!hidden.value)
+// 拖动时仅冻结画面与实拍，配乐仍沿用原有播放规则。
+const advancing=computed(()=>running.value&&!scrubbing.value)
 const musicActive=computed(()=>musicWanted.value&&!hidden.value&&(entry.value!=='started'||intro.value||browsing.value||running.value))
-const modeAction=computed(()=>browsing.value?'切换到自动演播':'切换到自由浏览')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const allowFull=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled
 const full=ref(false),big=ref(false)
@@ -56,12 +58,12 @@ const metrics=[['计划起吊','14:30:00'],['实际起吊','14:32:00'],['系统�
 let animFloor=0,frame=0,last=0,lastWheel=0,swipe:number[]|null=null,tween:gsap.core.Timeline|undefined
 /** 格式化主片时码，不计入可选节日片头。 */
 function stamp(s:number){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
-/** 浏览时单独播放所选镜头，保留实物切换、三段字幕与工况动画。 */
+/** 末帧停留后选片会自动播该镜，手动暂停时翻页仍保持暂停。 */
 function jump(i:number,offset=0){
  glossary.value=false
  menu.value=false;zoom.value=''
+ if(finished.value)playing.value=true
  finished.value=false
- if(browsing.value)playing.value=true
  index.value=Math.max(0,Math.min(shots.length-1,i))
  elapsed.value=offset;last=performance.now()
  hook.value?.resume()
@@ -75,23 +77,23 @@ function finishShot(){
  finished.value=true
  playing.value=false
 }
-/** 从片尾进入选片目录，关闭目录仍留在浏览模式。 */
+/** 片尾进入选片目录，选中镜头播完后停留。 */
 function explore(){
  browsing.value=true
  menu.value=true
-}
-/** 随时切换模式，末帧恢复演播时从当前镜头开始，片尾则回主片封面。 */
-function switchMode(){
- browsing.value=!browsing.value
- if(finished.value)jump(!browsing.value&&shot.value.id==='end'?0:index.value)
- hook.value?.resume()
- playing.value=true
 }
 /** 打开片头或直接回到封面。 */
 function replay(){if(control.value)control.value.currentTime=0;browsing.value=false;jump(0);playing.value=true;intro.value=enabled}
 /** 片头结束后开启主片，触发首镜字幕。 */
 function begin(){intro.value=false;last=performance.now();void animateShot()}
-/** 演播时保留暂停状态，浏览时从选定位置播放当前镜头。 */
+/** 拖动中冻结计时，滑出进度条再松手也能恢复原有播放状态。 */
+function startScrub(event:PointerEvent){
+ if(!event.isPrimary||event.button!==0)return
+ const slider=event.currentTarget as HTMLInputElement
+ slider.setPointerCapture(event.pointerId)
+ scrubbing.value=true
+}
+/** 由原生滑块定位到镜头与镜内秒数。 */
 function seek(e:Event){
  const value=Number((e.target as HTMLInputElement).value)
  const target=Math.max(0,starts.filter(t=>t<=value).length-1)
@@ -188,13 +190,13 @@ function syncVideo(){
  if(!video)return
  video.muted=true
  if(Math.abs(video.currentTime-elapsed.value)>.35)video.currentTime=elapsed.value
- if(running.value)void video.play().catch(()=>{if(movie.value===video&&running.value&&video.paused)playing.value=false})
+ if(advancing.value)void video.play().catch(()=>{if(movie.value===video&&advancing.value&&video.paused)playing.value=false})
  else video.pause()
 }
 /** 主时间轴统一驱动字幕、场景和进度，后台标签页不跳片。 */
 function tick(t:number){
  const dt=Math.max(0,Math.min(.15,(t-last)/1000));last=t
- if(running.value){
+ if(advancing.value){
   elapsed.value+=dt
   if(elapsed.value>=shot.value.seconds)finishShot()
   tween?.time(Math.max(elapsed.value,animFloor))
@@ -206,7 +208,7 @@ async function fullscreen(){try{if(document.fullscreenElement)await document.exi
 /** 与浏览器真实全屏状态同步。 */
 function readFull(){full.value=!!document.fullscreenElement}
 /** 切到后台暂停影片计时。 */
-function visibility(){hidden.value=document.hidden;last=performance.now()}
+function visibility(){hidden.value=document.hidden;scrubbing.value=false;last=performance.now()}
 /** 提供演播常用快捷键，弹窗优先退出。 */
 function keys(e:KeyboardEvent){
  if(entry.value!=='started'){
@@ -240,7 +242,8 @@ function swipeEnd(e:TouchEvent){
 }
 watch(index,animateShot)
 watch(musicActive,()=>syncMusic())
-watch(running,()=>{syncVideo();if(!running.value&&elapsed.value<1.4){animFloor=1.4;tween?.time(1.4)}})
+watch(advancing,syncVideo)
+watch(running,()=>{if(!running.value&&elapsed.value<1.4){animFloor=1.4;tween?.time(1.4)}})
 onMounted(()=>{
  syncMusic()
  window.addEventListener('keydown',keys);document.addEventListener('visibilitychange',visibility);document.addEventListener('fullscreenchange',readFull)
@@ -349,12 +352,13 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
   </div>
   <div class="trackbox">
    <div class="track"><div class="traveled" :style="{width:clock/duration*100+'%'}"></div>
-    <i v-for="(s,i) in shots" :key="s.id" :style="{left:starts[i]/duration*100+'%'}"></i>
+    <i v-for="(s,i) in shots" :key="s.id" :class="{chapter:i>0&&s.chapter!==shots[i-1].chapter}" :style="{left:starts[i]/duration*100+'%'}"></i>
    </div>
-   <input aria-label="影片进度" type="range" min="0" :max="duration-.01" step=".01" :value="clock" @input="seek">
+   <input aria-label="影片进度" :aria-valuetext="stamp(clock)+' / '+stamp(duration)+' · '+chapters[shot.chapter]"
+    type="range" min="0" :max="duration-.01" step=".01" :value="clock" @input="seek"
+    @pointerdown="startScrub" @pointerup="scrubbing=false" @lostpointercapture="scrubbing=false" @pointercancel="scrubbing=false">
   </div>
   <button class="time" @click="menu=true">{{stamp(clock)}} <span>/ {{stamp(duration)}}</span></button>
-  <button class="mode" :aria-label="modeAction" :title="modeAction" @click="switchMode">{{browsing?'自由浏览':'自动演播'}} <span>⇄</span></button>
   <button class="position" @click="menu=true">{{String(index+1).padStart(2,'0')}}　{{chapters[shot.chapter]}}</button>
  </footer>
  <div class="overlay" v-if="menu" @click.self="menu=false;glossary=false">

@@ -18,6 +18,34 @@ async function check(browser,mobile,permitted){
  const press=async selector=>mobile?p.locator(selector).tap():p.locator(selector).click()
  /** 在进度条上定位，用于快速验收各个时间边界。 */
  const seek=async time=>p.locator('input').evaluate((el,t)=>{el.value=t;el.dispatchEvent(new Event('input',{bubbles:true}))},time)
+ /** 读取当前主片秒数，区分播放、拖动停留与手动暂停。 */
+ const time=()=>p.getByRole('slider').evaluate(el=>el.valueAsNumber)
+ /** 从实际圆点按下，水平拖到指定比例并停住，再松手检查播放状态。 */
+ async function drag(fraction,playing){
+  const bar=await p.locator('.track').boundingBox()
+  const x=bar.x+bar.width*(await time())/190,y=bar.y+bar.height/2
+  const to=bar.x+bar.width*fraction
+  const device=mobile?await p.context().newCDPSession(p):null
+  if(device){
+   await device.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+   for(const px of [(x+to)/2,to])await device.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:px,y}]})
+  }else{
+   await p.mouse.move(x,y)
+   await p.mouse.down()
+   await p.mouse.move(to,y,{steps:6})
+  }
+  await p.waitForTimeout(120)
+  const hold=await time()
+  assert(Math.abs(hold-190*fraction)<1.6,'圆点落点应与时间一致 '+hold)
+  await p.waitForTimeout(350)
+  assert.equal(await time(),hold,'拖住时不自动前进')
+  if(device)await device.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  else await p.mouse.up()
+  await p.waitForTimeout(520)
+  const after=await time()
+  if(playing)assert(after>hold+.15,'松开后继续连播')
+  else assert.equal(after,hold,'暂停拖动后仍停留')
+ }
  /** 读取实际媒体状态，同时确认音轨时间在推进。 */
  const music=async()=>p.waitForFunction(()=>{
   const audio=document.querySelector('audio')
@@ -50,11 +78,25 @@ async function check(browser,mobile,permitted){
   await music()
   assert(await p.locator('audio').evaluate(a=>a.currentTime<1.5))
   await press('.skip')
-  await press('.mode')
-  await p.getByLabel('切换到自动演播').waitFor()
-  await press('.mode')
+  assert.equal(await p.locator('footer').getByText(/自动演播|自由浏览/).count(),0)
+  assert.equal(await p.locator('.track .chapter').count(),6)
+  await drag(.47,true)
+  await press('[aria-label="下一镜"]')
+  const before=await time()
+  await p.waitForTimeout(450)
+  assert(await time()>before+.1)
+  await press('.play')
+  await drag(.635,false)
+  await press('[aria-label="下一镜"]')
+  const paused=await time()
+  await p.waitForTimeout(600)
+  assert.equal(await time(),paused)
+  await p.screenshot({path:'output/modes/'+width+'-progress.jpg',quality:92})
+  await seek(23.5)
+  await press('.play')
+  await p.locator('.s-rail').waitFor()
   await seek(189.6)
-  await p.getByLabel('切换到自动演播').waitFor()
+  await p.getByLabel('重播当前镜头').waitFor()
   await music()
   await p.waitForTimeout(550)
   await p.screenshot({path:'output/modes/'+width+'-end.jpg'})
@@ -89,22 +131,25 @@ async function check(browser,mobile,permitted){
   }
   await p.locator('.play[aria-label="播放"]').waitFor()
   await music()
-  await seek(157)
+  // 用真实拖动离开三维场景。脚本瞬移后立刻点按时，浏览器可能只发出 touchend 而没有 click。
+  await drag(157/190,false)
+  await p.getByRole('button',{name:'落包摘钩',pressed:true}).waitFor()
   await press('.demo button:last-child')
   await p.getByText('整包状态无法判断').waitFor()
   await press('[data-audio]')
   await seek(189.7)
+  await p.locator('.play[aria-label="播放"]').waitFor()
+  await press('.play')
   await p.getByLabel('重播当前镜头').waitFor()
   await press('.replay')
   await p.locator('.festival').waitFor()
   await press('.festival')
   await press('.skip')
-  await press('.mode')
   assert(await p.locator('audio').evaluate(a=>a.paused))
   await press('[data-audio]')
   await music()
   assert.deepEqual(errors,[])
-  console.log(width,permitted?'离线允许自动播':'网页拦截后首次交互','模式、选片、视频、三维、挂钩、静音、重播通过')
+  console.log(width,permitted?'离线允许自动播':'网页拦截后首次交互','拖动、暂停翻页、选片、视频、三维、挂钩、静音、重播通过')
  }finally{await p.close()}
 }
 try{
