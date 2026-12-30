@@ -13,7 +13,10 @@ const sites=[
 /** 按城市中心经纬度换算相对位置，仅用于选择案例。 */
 function pin(i:number){return {left:((sites[i][0]-107)/18*100)+'%',top:((39-sites[i][1])/21*100)+'%'}}
 const enabled=(window as Window & {MR_NEW_YEAR?:boolean}).MR_NEW_YEAR!==false
-const intro=ref(enabled),index=ref(0),elapsed=ref(0),playing=ref(true),sound=ref(false),menu=ref(false),zoom=ref(''),ended=ref(false)
+const intro=ref(enabled),index=ref(0),elapsed=ref(0),playing=ref(true),menu=ref(false),zoom=ref('')
+const browsing=ref(false),finished=ref(false)
+const musicWanted=ref(true),blocked=ref(false)
+const sound=computed(()=>musicWanted.value&&!blocked.value)
 watch(menu,visible=>{if(!visible){mapOpen.value=false;glossary.value=false}})
 const shot=computed(()=>shots[index.value]),progress=computed(()=>elapsed.value/shot.value.seconds)
 const control=ref<HTMLAudioElement>(),movie=ref<HTMLVideoElement>(),stage=ref<HTMLElement>(),hook=ref<InstanceType<typeof Hook>>()
@@ -35,8 +38,10 @@ const hardware=computed(()=>shot.value.chapter===1||shot.value.id==='bao')
 const isApp=computed(()=>apps.includes(shot.value.id))
 const isScreen=computed(()=>isApp.value||['long','cheng'].includes(shot.value.id))
 const altImage=computed(()=>!!shot.value.detail&&progress.value>.57&&['iron','logistics'].includes(shot.value.id))
-const running=computed(()=>!intro.value&&playing.value&&!menu.value&&!zoom.value&&!hidden.value&&!ended.value)
 const hidden=ref(document.hidden)
+const running=computed(()=>!intro.value&&playing.value&&!menu.value&&!zoom.value&&!hidden.value)
+const musicActive=computed(()=>musicWanted.value&&!hidden.value&&(intro.value||browsing.value||running.value))
+const modeAction=computed(()=>browsing.value?'切换到自动演播':'切换到自由浏览')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const allowFull=!!document.documentElement.requestFullscreen&&document.fullscreenEnabled
 const full=ref(false),big=ref(false)
@@ -47,20 +52,42 @@ const metrics=[['计划起吊','14:30:00'],['实际起吊','14:32:00'],['系统�
 let animFloor=0,frame=0,last=0,lastWheel=0,swipe:number[]|null=null,tween:gsap.core.Timeline|undefined
 /** 格式化主片时码，不计入可选节日片头。 */
 function stamp(s:number){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
-/** 进入新镜头并按当前模式继续；越界时停在片尾。 */
+/** 浏览时单独播放所选镜头，保留实物切换、三段字幕与工况动画。 */
 function jump(i:number,offset=0){
  glossary.value=false
  menu.value=false;zoom.value=''
- ended.value=i>=shots.length
- if(ended.value){elapsed.value=shot.value.seconds;playing.value=false;return}
- index.value=Math.max(0,i);elapsed.value=offset;last=performance.now()
+ finished.value=false
+ if(browsing.value)playing.value=true
+ index.value=Math.max(0,Math.min(shots.length-1,i))
+ elapsed.value=offset;last=performance.now()
+ hook.value?.resume()
  if(movie.value&&shot.value.id==='rail')movie.value.currentTime=offset
 }
+/** 主片放完自动转入自由浏览，单镜放完则保留末帧。 */
+function finishShot(){
+ if(!browsing.value&&index.value<shots.length-1){jump(index.value+1);return}
+ elapsed.value=shot.value.seconds
+ browsing.value=true
+ finished.value=true
+ playing.value=false
+}
+/** 从片尾进入选片目录，关闭目录仍留在浏览模式。 */
+function explore(){
+ browsing.value=true
+ menu.value=true
+}
+/** 随时切换模式，末帧恢复演播时从当前镜头开始，片尾则回主片封面。 */
+function switchMode(){
+ browsing.value=!browsing.value
+ if(finished.value)jump(!browsing.value&&shot.value.id==='end'?0:index.value)
+ hook.value?.resume()
+ playing.value=true
+}
 /** 打开片头或直接回到封面。 */
-function replay(){if(control.value)control.value.currentTime=0;jump(0);playing.value=true;intro.value=enabled}
+function replay(){if(control.value)control.value.currentTime=0;browsing.value=false;jump(0);playing.value=true;intro.value=enabled}
 /** 片头结束后开启主片，触发首镜字幕。 */
 function begin(){intro.value=false;last=performance.now();void animateShot()}
-/** 滑动到指定时刻，播放和暂停状态都保留。 */
+/** 演播时保留暂停状态，浏览时从选定位置播放当前镜头。 */
 function seek(e:Event){
  const value=Number((e.target as HTMLInputElement).value)
  const target=Math.max(0,starts.filter(t=>t<=value).length-1)
@@ -70,21 +97,36 @@ function seek(e:Event){
 function chapter(c:number){jump(shots.findIndex(s=>s.chapter===c))}
 /** 暂停或从当前镜头继续，包括手动查看过的挂钩状态。 */
 function toggle(){
- if(ended.value){replay();return}
+ if(finished.value){jump(index.value);return}
  playing.value=!playing.value
  if(playing.value)hook.value?.resume()
 }
-/** 根据用户手势和当前可见性同步原声，浏览器拒绝时保持静音。 */
+/** 浏览器拦截与用户主动静音分别记录，过期的播放请求不覆盖新状态。 */
+let playRequest=0
+/** 进入页面即尝试播放；自由浏览、选片和单镜结束均不打断配乐。 */
 function syncMusic(){
  const audio=control.value
  if(!audio)return
- if(sound.value&&!hidden.value&&(running.value||intro.value)){
-  audio.volume=.58
-  void audio.play().catch(()=>{if(audio.paused&&sound.value&&running.value)sound.value=false})
- }else audio.pause()
+ const request=++playRequest
+ if(!musicActive.value){audio.pause();return}
+ audio.volume=.58
+ void audio.play().then(()=>{
+  if(request===playRequest)blocked.value=false
+ }).catch(()=>{
+  if(request===playRequest&&audio.paused)blocked.value=true
+ })
 }
-/** 音乐仅在观众主动开启后播放。 */
-function toggleSound(){sound.value=!sound.value;syncMusic()}
+/** 首次有效交互时再同步尝试，音量键由自身处理，避免一次点击反向切换。 */
+function unlockMusic(event:Event){
+ if((event.target as Element)?.closest?.('[data-audio]'))return
+ if(musicActive.value&&control.value?.paused)syncMusic()
+}
+/** 受限时点音量键直接重试；主动关闭后翻页、重播均不自动开启。 */
+function toggleSound(){
+ musicWanted.value=!sound.value
+ blocked.value=false
+ syncMusic()
+}
 /** 只对当前镜头编排入场及轻微推进，离场即清理。 */
 async function animateShot(){
  await nextTick()
@@ -106,7 +148,7 @@ function syncVideo(){
  if(!video)return
  video.muted=true
  if(Math.abs(video.currentTime-elapsed.value)>.35)video.currentTime=elapsed.value
- if(running.value)void video.play().catch(()=>{playing.value=false})
+ if(running.value)void video.play().catch(()=>{if(movie.value===video&&running.value&&video.paused)playing.value=false})
  else video.pause()
 }
 /** 主时间轴统一驱动字幕、场景和进度，后台标签页不跳片。 */
@@ -114,7 +156,7 @@ function tick(t:number){
  const dt=Math.max(0,Math.min(.15,(t-last)/1000));last=t
  if(running.value){
   elapsed.value+=dt
-  if(elapsed.value>=shot.value.seconds)jump(index.value+1)
+  if(elapsed.value>=shot.value.seconds)finishShot()
   tween?.time(Math.max(elapsed.value,animFloor))
  }
  frame=requestAnimationFrame(tick)
@@ -124,7 +166,7 @@ async function fullscreen(){try{if(document.fullscreenElement)await document.exi
 /** 与浏览器真实全屏状态同步。 */
 function readFull(){full.value=!!document.fullscreenElement}
 /** 切到后台暂停影片计时。 */
-function visibility(){hidden.value=document.hidden;last=performance.now();syncMusic()}
+function visibility(){hidden.value=document.hidden;last=performance.now()}
 /** 提供演播常用快捷键，弹窗优先退出。 */
 function keys(e:KeyboardEvent){
  if(e.key==='Escape'){glossary.value=false;menu.value=false;zoom.value='';if(intro.value)begin();return}
@@ -149,8 +191,10 @@ function swipeEnd(e:TouchEvent){
  if(Math.abs(d)>45)jump(Math.min(shots.length-1,index.value+Math.sign(d)))
 }
 watch(index,animateShot)
-watch(running,()=>{syncVideo();syncMusic();if(!running.value&&elapsed.value<1.4){animFloor=1.4;tween?.time(1.4)}})
+watch(musicActive,syncMusic)
+watch(running,()=>{syncVideo();if(!running.value&&elapsed.value<1.4){animFloor=1.4;tween?.time(1.4)}})
 onMounted(()=>{
+ syncMusic()
  window.addEventListener('keydown',keys);document.addEventListener('visibilitychange',visibility);document.addEventListener('fullscreenchange',readFull)
  frame=requestAnimationFrame(tick);if(!intro.value)void animateShot()
 })
@@ -158,10 +202,10 @@ onBeforeUnmount(()=>{cancelAnimationFrame(frame);tween?.kill();window.removeEven
 </script>
 
 <template>
-<main @wheel="wheel" @touchstart.passive="touch" @touchend.passive="swipeEnd" :class="{paused:!running}">
- <audio ref="control" preload="none" loop :src="media('rise.mp3')"></audio>
+<main @click.capture="unlockMusic" @keydown.capture="unlockMusic" @wheel="wheel" @touchstart.passive="touch" @touchend.passive="swipeEnd" :class="{paused:!running}">
+ <audio ref="control" preload="auto" loop :src="media('rise.mp3')"></audio>
  <NewYear v-if="intro" @done="begin"/>
- <button v-if="intro" class="newSound" @click="toggleSound">{{sound?'关闭音乐':'开启音乐'}}　♫</button>
+ <button v-if="intro" data-audio class="newSound" @click="toggleSound">{{sound?'关闭音乐':'开启音乐'}}　♫</button>
  <template v-else>
  <header>
   <div class="identity">
@@ -173,7 +217,7 @@ onBeforeUnmount(()=>{cancelAnimationFrame(frame);tween?.kill();window.removeEven
   </div>
   <nav><button v-for="(name,c) in chapters" :key="name" :aria-current="shot.chapter===c" @click="chapter(c)">{{name}}</button></nav>
   <div class="tools">
-   <button @click="toggleSound" :aria-label="sound?'关闭音乐':'开启音乐'" :title="sound?'关闭音乐':'开启音乐'" :class="{music:sound}">
+   <button data-audio @click="toggleSound" :aria-label="sound?'关闭音乐':'开启音乐'" :title="sound?'关闭音乐':'开启音乐'" :class="{music:sound}">
     <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path :d="sound?'M16 8Q20 12 16 16M19 5Q26 12 19 19':'M16 9l6 6m0-6-6 6'"/></svg>
    </button>
    <button v-if="allowFull" @click="fullscreen" :aria-label="full?'退出全屏':'全屏'" title="全屏">
@@ -233,15 +277,18 @@ onBeforeUnmount(()=>{cancelAnimationFrame(frame);tween?.kill();window.removeEven
    <button v-if="['dual','metric','temperature','future'].includes(shot.id)" class="dictionary" @click="glossary=true;menu=true">钢灵词典 <span>＋</span></button>
    <div class="minor" v-if="['hook','metric','rail','dual'].includes(shot.id)">{{shot.notes}}</div>
    <button class="cta" v-if="shot.id==='hero'" @click="chapter(1)">探索产品 <span>⟶</span></button>
-   <button class="cta" v-if="shot.id==='end'" @click="replay">重新播放 <span>↻</span></button>
+   <div class="endActions" v-if="shot.id==='end'">
+    <button class="cta explore" @click="explore">自由探索 <span>⟶</span></button>
+    <button class="cta replay" @click="replay">重新播放 <span>↻</span></button>
+   </div>
    <button class="minor detail" v-if="['watch','iron','logistics'].includes(shot.id)" @click="zoom=shot.detail!">{{shot.id==='watch'?'查看吊运记录':'查看钢灵入口'}}　↗</button>
   </div>
  </section>
  <footer>
   <div class="controls">
    <button aria-label="上一镜" :disabled="index===0" @click="jump(index-1)"><svg viewBox="0 0 24 24"><path d="M16 5l-7 7 7 7"/></svg></button>
-   <button class="play" :aria-label="ended?'重新播放':playing?'暂停':'播放'" @click="toggle">
-    <svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" :d="playing&&!ended?'M6 4h4v16H6zm8 0h4v16h-4Z':'M6 3L21 12 6 21Z'"/></svg>
+   <button class="play" :aria-label="finished?'重播当前镜头':playing?'暂停':'播放'" @click="toggle">
+    <svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" :d="playing?'M6 4h4v16H6zm8 0h4v16h-4Z':'M6 3L21 12 6 21Z'"/></svg>
    </button>
    <button aria-label="下一镜" :disabled="index===shots.length-1" @click="jump(index+1)"><svg viewBox="0 0 24 24"><path d="M8 5l7 7-7 7"/></svg></button>
   </div>
@@ -252,6 +299,7 @@ onBeforeUnmount(()=>{cancelAnimationFrame(frame);tween?.kill();window.removeEven
    <input aria-label="影片进度" type="range" min="0" :max="duration-.01" step=".01" :value="clock" @input="seek">
   </div>
   <button class="time" @click="menu=true">{{stamp(clock)}} <span>/ {{stamp(duration)}}</span></button>
+  <button class="mode" :aria-label="modeAction" :title="modeAction" @click="switchMode">{{browsing?'自由浏览':'自动演播'}} <span>⇄</span></button>
   <button class="position" @click="menu=true">{{String(index+1).padStart(2,'0')}}　{{chapters[shot.chapter]}}</button>
  </footer>
  <div class="overlay" v-if="menu" @click.self="menu=false;glossary=false">

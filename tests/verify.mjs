@@ -19,7 +19,7 @@ async function check(width,height,offline=false){
  await p.goto(offline?pathToFileURL('dist/冕锐科技产品展示.html').href:base,{waitUntil:'domcontentloaded'})
  if(offline){
   await p.locator('.nova').waitFor()
-  await p.locator('.newSound').click()
+  await p.locator('.festival').click()
   await p.waitForFunction(()=>document.querySelector('audio').currentTime>.5)
   await p.waitForTimeout(1350)
   assert.equal(await p.locator('.nova').evaluate(el=>getComputedStyle(el).opacity),'1')
@@ -85,7 +85,7 @@ async function check(width,height,offline=false){
    await p.getByLabel('项目分布',{exact:true}).click()
    await p.locator('.menuTitle').getByText('镜头目录').click()
    await p.locator('.menu>button').last().click()
- await p.locator('.cta').click()
+ await p.locator('.replay').click()
  await p.locator(offline?'.festival':'.s-hero').waitFor()
  console.log(width,height,offline?'离线':'网页','22 镜已遍历')
  await p.close()
