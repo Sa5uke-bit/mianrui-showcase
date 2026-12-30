@@ -1,0 +1,29 @@
+# 素材与表述依据
+
+2026-12-30 本地核对。官网为企业公开介绍，项目数据没有独立复核验收原件，不能外推其他工厂。所有图片、视频和代码在本地随包运行。本文中的网址只用于查证。
+
+## 公司、产品和项目
+
+|画面或文件|来源及口径|
+|---|---|
+|公司、16 年微声技术研发、43 家钢铁厂应用|[冕锐官网](https://www.szmianrui.com/)，规模沿用官网披露，未将合作客户数量当作钢铁厂数|
+|硬件 tag.webp、radar.webp|官网 [SHT1816-350](https://www.szmianrui.com/product/sht1816-350) 的 tag_ceramic_1.jpg 和 [RFP-SX-500](https://www.szmianrui.com/product/rfp-sx-500) 的 reader_angle2.jpg。350℃ 是该标识器的工作温度上限，IP67 是该短脉冲雷达的防护等级|
+|产品屏幕 map、monitor|[官网](https://www.szmianrui.com/) 的 cust_iron_dispatch_map.jpg、cust_steel_logistics.jpg。业务对应 [铁水智能调度](https://www.szmianrui.com/solutionshow-3.html)、[炼钢智能物流](https://www.szmianrui.com/solutionshow-2.html)|
+|宝钢 bao|[宝钢基地](https://www.szmianrui.com/case/baosteel)，case_baosteel_converter.jpg，39 只钢包，每包两枚标识器|
+|湛江 zhan|[湛江钢铁](https://www.szmianrui.com/case/zhanjiang)，case_zhanjiang.jpg，接入 47 只钢包，发现 3 次错放异常|
+|龙门 long|[龙门钢铁](https://www.szmianrui.com/case/longmen)，case_longmen_dashboard.jpg，3 台天车、7 台雷达主机，项目定位精度 8cm|
+|兴澄 cheng|[兴澄特钢](https://www.szmianrui.com/case/xingcheng)，tech_hot_metal_tracking.jpg，识别正确率 99.7%|
+|贵溪 copper|[江铜贵溪](https://www.szmianrui.com/case/jiangxi-copper)，case_guixi_smelter.jpg，项目冷却周期缩短 4% 以上|
+|铁路识别 rail.mp4、rail.jpg|[金鼎钢铁与方大九江案例背景](https://www.szmianrui.com/case/jinding)。本地素材库《金鼎九江_铁包包号防串读实测.mp4》自 4.8 秒截取 14 秒，转静音 H.264，主片用前 9 秒，无识别率承诺|
+
+项目分布为城市相对位置示意，不绘制行政边界或标注厂址。城市经纬度参考 [宝山](https://zh.wikipedia.org/wiki/宝山区)、[湛江](https://zh.wikipedia.org/wiki/湛江市)、[韩城](https://zh.wikipedia.org/wiki/韩城市)、[江阴](https://zh.wikipedia.org/wiki/江阴市)、[贵溪](https://zh.wikipedia.org/wiki/贵溪市)。
+
+## 共享素材和创作
+
+- [共享素材索引](../../素材库/reference.md)。brand 来自企业 Logo 库“苏州冕锐_劭行Logo_透明裁剪”，logo 使用原演示 evidence/logo.png，对应“钢灵_STEELING_原图”。硬件和纯识别用劭行，含软件的展示用钢灵。历史项目实物和屏幕保留原画面，当前展示归类不追溯更改历史产品命名。
+- chip 是 SAW 芯片封装实物，代表器件，不表示拆解当前特定型号。hall、heat 为钢厂场景图库照片，分别来自旧演示证据目录同名文件。hero 为既有 AI 天车与钢包示意，复用于片头、封面和尾声，非客户现场。本轮无新增 AI 生图。
+- iron、logistics 分别为素材库的 SteelMind_铁钢界面首页与简报入口、炼钢物流跟踪系统_首页与问钢灵；signal 为电磁微声平台_钢灵信号趋势与Python分析，来自公司版模拟库演练。screen 为智能调度孪生大屏，仅作驾驶舱参考。
+- [旧演示出处](../钢灵网页演示/reference.md) 和 [大纲](../钢灵网页演示/docs/演示大纲.md)。answer、stop、watch、route 依次用 evidence/iron.png、liveStop.png、10.png、route.png。9 号天车试算与 108 号包历史复核、110 号包演练分别展示，不拼成同一生产事件。lift、transit、fallback、lower 用 step4 至 step7 解释吊运过程。
+- [同事 PPT.zip](../PPT.zip) 中 PPT/assets/factory-overall.glb 原装配压缩为 workshop.bin，展示时简化屋顶和墙体并对桥式天车作示意运动。挂钩三工况参考 41 页汇报的第 21–26 页和配套网页，以原创 SVG 重画。没有接入视频识别，不能用作起吊许可。
+- [公司介绍的钢灵方向](https://www.szmianrui.com/gangling.html)、[钢灵新词与行业用语表](../钢灵新词与行业用语表.xlsx)、[产品定位稿](../钢灵产品定位与钢厂场景讲解稿.md)。词条 42、43、12、67、55、68、75、79、15 对应认知流、组织、协查、双迹、复核、接收、三时、时差和单炉追溯。“为钢铁生产赋予新灵魂”取词条 44。群内建议的仿真名称与作业率、推演可行率按候选概念呈现，14:30 为示例。冶金认知流为产品方法，不作学界公认物理流宣称。
+- rise.mp3 为本轮使用 Sound 生成的 80 秒原创无歌词器乐，经淡入淡出和 MP3 压缩，用户点按后循环。原始文件只存本机 output/sound。片头钢花、脉冲和字幕为程序动画。
