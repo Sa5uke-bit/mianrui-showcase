@@ -4,7 +4,7 @@ import {extname} from 'node:path'
 
 /** 将本地静态资源转换成自包含的媒体索引，双击版不要求启动服务。 */
 function bundleFiles(){
- const types={'.jpg':'image/jpeg','.webp':'image/webp','.bin':'application/octet-stream','.mp4':'video/mp4','.mp3':'audio/mpeg'}
+ const types={'.jpg':'image/jpeg','.png':'image/png','.webp':'image/webp','.bin':'application/octet-stream','.mp4':'video/mp4','.mp3':'audio/mpeg'}
  const files={}
  for(const f of readdirSync('public/media'))files[f]='data:'+types[extname(f)]+';base64,'+readFileSync('public/media/'+f).toString('base64')
  return files

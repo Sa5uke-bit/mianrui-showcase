@@ -6,7 +6,8 @@ import NewYear from './NewYear.vue'
 import Hook from './Hook.vue'
 import ProjectAtlas from './ProjectAtlas.vue'
 import {featured,type ProjectSite} from './projects'
-import {lexicon,chapters,shots,starts,duration,picture,media} from './story'
+import AgentDesk from './AgentDesk.vue'
+import {lexicon,chapters,shots,starts,duration,picture,media,tasks} from './story'
 
 const Workshop=defineAsyncComponent(()=>import('./Workshop.vue'))
 const glossary=ref(false),mapOpen=ref(false)
@@ -50,7 +51,7 @@ function selectProject(site:ProjectSite){
 }
 const apps=['iron','logistics','data','temperature','stop','watch','future']
 /** 纯硬件及包号识别使用劭行，含软件的系统、案例和展望使用钢灵。 */
-const hardware=computed(()=>shot.value.chapter===1||shot.value.id==='bao')
+const hardware=computed(()=>shot.value.chapter===3||shot.value.id==='bao')
 const isApp=computed(()=>apps.includes(shot.value.id))
 const isScreen=computed(()=>isApp.value||['long','cheng'].includes(shot.value.id))
 const altImage=computed(()=>!!shot.value.detail&&progress.value>.57&&['iron','logistics'].includes(shot.value.id))
@@ -64,7 +65,7 @@ const allowFull=!!document.documentElement.requestFullscreen&&document.fullscree
 const full=ref(false),big=ref(false)
 watch(zoom,()=>{big.value=false})
 const activeStep=computed(()=>Math.min(2,Math.floor(progress.value*3)))
-const tracks=[['钢包就绪','转炉起吊','精炼落位'],['供包有余量','吊运已确认','待查上台回执']]
+const tracks=[['钢包就绪','转炉起吊','精炼进站'],['就绪已核实','吊离有记录','上台待核实']]
 const metrics=[['计划起吊','14:30:00'],['实际起吊','14:32:00'],['系统获知','14:32:08']]
 let animFloor=0,frame=0,last=0,lastWheel=0,swipe:number[]|null=null,tween:gsap.core.Timeline|undefined
 /** 格式化主片时码，不计入可选节日片头。 */
@@ -279,7 +280,7 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
  <header>
   <div class="identity">
    <button class="wordmark" @click="chapter(0)">冕锐科技<small>MIANRUI</small></button>
-   <div v-if="shot.chapter!==0" class="brandline">
+   <div class="brandline">
     <img v-if="hardware" class="subbrand sensor" :src="picture('brand')" alt="劭行 OFWelt">
     <img v-else class="subbrand software" :src="picture('logo')" alt="钢灵 STEELING">
    </div>
@@ -295,9 +296,10 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
    <button aria-label="目录" title="镜头目录与钢灵词典" @click="menu=true"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h12"/></svg></button>
   </div>
  </header>
- <section ref="stage" class="stage" :key="shot.id" :data-shot="shot.id" :class="['s-'+shot.id,{photo:shot.chapter===4&&!isScreen||shot.id==='profile',cover:index===0||shot.id==='end'}]">
+ <section ref="stage" class="stage" :key="shot.id" :data-shot="shot.id" :class="['s-'+shot.id,{photo:shot.chapter===4&&!isScreen,cover:index===0||shot.id==='end',assistant:shot.chapter===1}]">
   <div class="art" v-if="shot.id==='factory'"><Workshop :playing="running" @hold="playing=false"/></div>
   <div v-else-if="shot.id==='hook'" class="art"><Hook ref="hook" :fraction="progress" @hold="playing=false"/></div>
+  <AgentDesk v-else-if="shot.id==='ask'||shot.id==='handoff'" :handoff="shot.id==='handoff'" :progress="progress" @zoom="zoom=$event" @seek="jump(index,$event*shot.seconds);playing=false"/>
   <div v-else-if="shot.id==='dual'" class="art dualstage">
    <div class="twin"><img :key="activeStep" :src="picture(['lift','transit','lower'][activeStep])" alt="钢包吊运过程示意"></div>
    <div class="tracks" v-for="(track,j) in tracks" :key="j">
@@ -331,7 +333,6 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
   </div>
   <div v-else class="art backdrop">
     <img class="pan" :src="picture(shot.image)" :alt="shot.label" :style="{opacity:1-atlasOpacity}">
-    <img v-if="shot.id==='profile'" class="secondcut" :class="{visible:progress>.48}" :src="picture('heat')" alt="钢厂喷溅工况">
     <template v-if="shot.id==='hero'"><div class="beacon b1"></div><div class="beacon b2"></div></template>
   </div>
   <div v-if="atlasTime>=0" class="atlas-preview" :style="{opacity:atlasOpacity}" @click="openAtlas()">
@@ -348,7 +349,13 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
    </div>
    <button v-if="['dual','metric','temperature','future'].includes(shot.id)" class="dictionary" @click="glossary=true;menu=true">钢灵词典 <span>＋</span></button>
    <div class="minor" v-if="['hook','metric','rail','dual'].includes(shot.id)">{{shot.notes}}</div>
-   <button class="cta" v-if="shot.id==='hero'" @click="chapter(1)">探索产品 <span>⟶</span></button>
+   <div v-if="shot.id==='hero'" class="endActions">
+    <button class="cta" @click="chapter(1)">看钢灵怎么查 <span>⟶</span></button>
+    <button class="cta replay" @click="chapter(2)">进入业务系统</button>
+   </div>
+   <div v-if="shot.chapter===1||shot.id==='end'" class="task-links" aria-label="钢灵值班任务">
+    <button v-for="[id,name,question] in tasks" :key="id" :aria-current="shot.id===id||(shot.id==='dual'&&id==='ask')" :title="question" @click="jump(shots.findIndex(s=>s.id===id))">{{shot.id==='end'?question:name}}</button>
+   </div>
    <div class="endActions" v-if="shot.id==='end'">
     <button class="cta explore" @click="explore">自由探索 <span>⟶</span></button>
     <button class="cta replay" @click="replay">重新播放 <span>↻</span></button>

@@ -12,7 +12,7 @@ const sparks=Array.from({length:42},(_,i)=>({
 </script>
 
 <template>
- <button class="film-cover" :aria-label="festival?'开启 2027 新征程':'播放冕锐科技宣传片'" @click="$emit('enter')">
+ <button class="film-cover" :aria-label="festival?'开启 2027 新征程':'播放钢灵智能体演示'" @click="$emit('enter')">
   <img class="furnace" :src="picture('heat')" alt="" draggable="false">
   <span class="shade"></span>
   <span class="embers" aria-hidden="true"><i v-for="(s,i) in sparks" :key="i" :style="s"></i></span>
@@ -30,10 +30,10 @@ const sparks=Array.from({length:42},(_,i)=>({
    </svg>{{festival?'03:24':'03:10'}}
   </span>
   <span class="titles">
-   <span class="headline">从一颗芯片<br><strong>到一座钢厂</strong></span>
+   <span class="headline">钢灵智能体<br><strong>走进值班室</strong></span>
    <span class="premiere">
     <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 3.7Q6 2.2 7.4 3L21 11.1Q22.5 12 21 12.9L7.4 21Q6 21.8 6 20.3Z"/></svg></span>
-    {{festival?'开启 2027 新征程':'开启宣传片'}}
+    {{festival?'开启 2027 新征程':'认识钢灵'}}
    </span>
   </span>
  </button>

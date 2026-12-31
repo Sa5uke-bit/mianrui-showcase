@@ -12,6 +12,21 @@ async function watchFilm(width,height){
  const page=await browser.newPage({viewport:{width,height},hasTouch:width<600,isMobile:width<600,offline:true})
  const errors=[],seen=new Set()
  page.on('pageerror',e=>errors.push(e.message))
+ // 离场时视频节点立即卸载。记录浏览器已提交显示的帧，避免轮询漏掉最后约 600 毫秒。
+ await page.addInitScript(()=>{
+  window.lastRailFrame=0
+  document.addEventListener('loadeddata',event=>{
+   const video=event.target
+   if(!(video instanceof HTMLVideoElement))return
+   /** 以秒记录仍在舞台上的视频帧，离场后停止采集。 */
+   function sampleFrame(_now,meta){
+    if(!video.isConnected)return
+    window.lastRailFrame=Math.max(window.lastRailFrame,meta.mediaTime)
+    video.requestVideoFrameCallback(sampleFrame)
+   }
+   video.requestVideoFrameCallback(sampleFrame)
+  },true)
+ })
  await page.goto(pathToFileURL('dist/冕锐科技产品展示.html').href)
  if(cover){
   const enter=page.getByRole('button',{name:'开启 2027 新征程'})
@@ -30,7 +45,7 @@ async function watchFilm(width,height){
  while(Date.now()-start<230000){
   const state=await page.evaluate(()=>({
    id:document.querySelector('.stage')?.dataset.shot??'intro',
-   video:document.querySelector('video')?.currentTime||0,
+   video:window.lastRailFrame,
    music:document.querySelector('audio').currentTime,
    full:!!document.querySelector('.world canvas'),
    ok:!!document.querySelector('.s-end .explore')&&!!document.querySelector('.s-end .replay')&&document.querySelector('.play')?.getAttribute('aria-label')==='重播当前镜头',
@@ -44,7 +59,7 @@ async function watchFilm(width,height){
  }
  assert.equal(await page.locator('.play').getAttribute('aria-label'),'重播当前镜头')
  assert.equal(await page.locator('audio').evaluate(a=>a.paused),false)
- assert.equal(seen.size,23);assert(gl);assert(movie>7,`${width} 实拍播放至 ${movie} 秒，需超过 7 秒`);assert(loops>=2);assert.deepEqual(errors,[])
+ assert.equal(seen.size,24);assert(gl);assert(movie>7,`${width} 实拍播放至 ${movie} 秒，需超过 7 秒`);assert(loops>=2);assert.deepEqual(errors,[])
  console.log(width,'完成',Date.now()-start,'ms，实拍播放至',movie,'秒，配乐循环',loops,'次')
 }
 try{await Promise.all([watchFilm(390,844),watchFilm(1366,768)])}finally{await browser.close()}

@@ -1,6 +1,6 @@
 # 素材与表述依据
 
-2026-12-30 本地核对。官网为企业公开介绍，项目数据没有独立复核验收原件，不能外推其他工厂。所有图片、视频和代码在本地随包运行。本文中的网址只用于查证。
+2026-12-31 本地核对。官网为企业公开介绍，项目数据没有独立复核验收原件，不能外推其他工厂。所有图片、视频和代码在本地随包运行。本文中的网址只用于查证。
 
 ## 项目分布图
 
@@ -25,7 +25,7 @@ src/atlas.json 的 country 与 delta 由上述多边形各环按 src/atlas.ts �
 
 |画面或文件|来源及口径|
 |---|---|
-|公司、16 年微声技术研发、43 家钢铁厂应用|[冕锐官网](https://www.szmianrui.com/)，规模沿用官网披露，未将合作客户数量当作钢铁厂数|
+|旧版公司介绍，当前主片已移除该镜头|[冕锐官网](https://www.szmianrui.com/)，规模沿用官网披露，未将合作客户数量当作钢铁厂数|
 |硬件 tag.webp、radar.webp|官网 [SHT1816-350](https://www.szmianrui.com/product/sht1816-350) 的 tag_ceramic_1.jpg 和 [RFP-SX-500](https://www.szmianrui.com/product/rfp-sx-500) 的 reader_angle2.jpg。350℃ 是该标识器的工作温度上限，IP67 是该短脉冲雷达的防护等级|
 |产品屏幕 map、monitor|[官网](https://www.szmianrui.com/) 的 cust_iron_dispatch_map.jpg、cust_steel_logistics.jpg。业务对应 [铁水智能调度](https://www.szmianrui.com/solutionshow-3.html)、[炼钢智能物流](https://www.szmianrui.com/solutionshow-2.html)|
 |宝钢 bao|[宝钢基地](https://www.szmianrui.com/case/baosteel)，case_baosteel_converter.jpg，39 只钢包，每包两枚标识器|
@@ -33,9 +33,15 @@ src/atlas.json 的 country 与 delta 由上述多边形各环按 src/atlas.ts �
 |龙门 long|[龙门钢铁](https://www.szmianrui.com/case/longmen)，case_longmen_dashboard.jpg，3 台天车、7 台雷达主机，项目定位精度 8cm|
 |兴澄 cheng|[兴澄特钢](https://www.szmianrui.com/case/xingcheng)，tech_hot_metal_tracking.jpg，识别正确率 99.7%|
 |贵溪 copper|[江铜贵溪](https://www.szmianrui.com/case/jiangxi-copper)，case_guixi_smelter.jpg，项目冷却周期缩短 4% 以上|
-|铁路识别 rail.mp4、rail.jpg|[金鼎钢铁与方大九江案例背景](https://www.szmianrui.com/case/jinding)。本地素材库《金鼎九江_铁包包号防串读实测.mp4》自 4.8 秒截取 14 秒，转静音 H.264，主片用前 9 秒，无识别率承诺|
+|铁路识别 rail.mp4、rail.jpg|[金鼎钢铁与方大九江案例背景](https://www.szmianrui.com/case/jinding)。本地素材库《金鼎九江_铁包包号防串读实测.mp4》自 4.8 秒截取 14 秒，转静音 H.264，主片用前 8 秒，无识别率承诺|
 
-项目分布为城市相对位置示意，不绘制行政边界或标注厂址。城市经纬度参考 [宝山](https://zh.wikipedia.org/wiki/宝山区)、[湛江](https://zh.wikipedia.org/wiki/湛江市)、[韩城](https://zh.wikipedia.org/wiki/韩城市)、[江阴](https://zh.wikipedia.org/wiki/江阴市)、[贵溪](https://zh.wikipedia.org/wiki/贵溪市)。
+地图用行政区中心附近的点位示意项目所在地区，不标注厂址。城市经纬度参考 [宝山](https://zh.wikipedia.org/wiki/宝山区)、[湛江](https://zh.wikipedia.org/wiki/湛江市)、[韩城](https://zh.wikipedia.org/wiki/韩城市)、[江阴](https://zh.wikipedia.org/wiki/江阴市)、[贵溪](https://zh.wikipedia.org/wiki/贵溪市)。
+
+## 岗位演练
+
+- 主片首句“让每一炉钢都有自己的时间线”及按岗位问题展示产品的思路来自 [同事的网页](../PPT/钢灵产品展示片_证据化工作智能体.html)。问答卡片按[钢灵交流版讲稿](../钢灵网页演示/docs/演示讲稿.md)与演练记录重新编排，点击可看随包原图。卡片是演练摘要，无在线对话、交接签收或调度写入。
+- 110 号包，炉次 B2-2623881。shift.png 取自原作 media/evidence/05c.png，review.png 取自 media/evidence/later.png。12 月 29 日 17:08:22 的查询只确认到 17:01:43 精炼进站。12 月 30 日回查补见前一天 17:25:34 精炼出站、17:31:42 上台、17:33:15 开浇。16:57:41 转炉吊离和实际起吊字段含义不同，后者仍待核。
+- 108 号包提前 93 秒提醒及五次复核来自 watch，9 号天车停用 30 分钟、等待原车超窗 9 分 06 秒来自 stop。两项均为独立样本。各地项目成果只对应下列素材所述业务，不能据此推断当地已部署钢灵智能体。
 
 ## 共享素材和创作
 

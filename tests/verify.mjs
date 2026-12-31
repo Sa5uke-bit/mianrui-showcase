@@ -57,7 +57,7 @@ async function check(width,height,offline=false){
  await p.locator('.film-cover,.festival,.stage').first().waitFor()
  const cover=p.locator('.film-cover')
  if(await cover.isVisible()){
-  assert.equal(await cover.getAttribute('aria-label'),offline?'开启 2027 新征程':'播放冕锐科技宣传片')
+  assert.equal(await cover.getAttribute('aria-label'),offline?'开启 2027 新征程':'播放钢灵智能体演示')
   await cover.locator('img').evaluate(el=>el.decode())
   await p.waitForTimeout(950)
   await p.screenshot({path:'output/checks/cover-'+width+'.jpg',quality:90})
@@ -79,16 +79,14 @@ async function check(width,height,offline=false){
  }
  await p.locator('.play').click()
  const next=p.getByRole('button',{name:'下一镜'})
- for(let i=0;i<22;i++){
+ for(let i=0;i<23;i++){
   if(i)await next.click()
   const id=await p.locator('.stage').getAttribute('data-shot')
-  if(!['hero','profile'].includes(id)){
-   const logo=p.locator('header .subbrand')
-   await logo.waitFor({state:'visible'})
-   assert.equal(await logo.getAttribute('alt'),['tag','rail','radar','bao'].includes(id)?'劭行 OFWelt':'钢灵 STEELING')
-   const brand=await logo.boundingBox(),tools=await p.locator('.tools').boundingBox()
-   assert(brand.x+brand.width<tools.x)
-  }
+  const logo=p.locator('header .subbrand')
+  await logo.waitFor({state:'visible'})
+  assert.equal(await logo.getAttribute('alt'),['tag','rail','radar','bao'].includes(id)?'劭行 OFWelt':'钢灵 STEELING')
+  const brand=await logo.boundingBox(),tools=await p.locator('.tools').boundingBox()
+  assert(brand.x+brand.width<tools.x)
   if(id==='factory'&&(offline||width===390)){
    await p.locator('.world canvas').waitFor({timeout:10000})
    await p.getByText('拖动旋转 · 三维示意').waitFor()
@@ -113,11 +111,13 @@ async function check(width,height,offline=false){
    const c=at('.copy'),a=at('.art'),f=at('footer'),h=at('header'),problems=[]
    if(c.top<h.bottom-1||c.bottom>f.top+1)problems.push('文案出界')
    if(!document.querySelector('.backdrop')&&innerWidth<=innerHeight&&c.bottom>a.top+3)problems.push('图文区域相交 '+Math.round(c.bottom-a.top))
-   for(const el of document.querySelectorAll('.frame,.legend,.subtitle,.metric p,.tracks,.demo button,.installed,.places,.overline,.dictionary')){
+   for(const el of document.querySelectorAll('.frame,.legend,.subtitle,.metric p,.tracks,.demo button,.installed,.places,.overline,.dictionary,.task-links,.desk,.endActions')){
     if(!el.getClientRects().length)continue
     const r=el.getBoundingClientRect()
     if(r.left<0||r.right>innerWidth+1||r.top<h.bottom-2||r.bottom>f.top+3)problems.push(el.className+' 超出舞台')
    }
+   const desk=at('.desk')
+   if(desk&&(desk.bottom>f.top||innerWidth<=innerHeight&&desk.top<c.bottom))problems.push('问答卡片与文案或进度栏重叠')
    if(document.documentElement.scrollWidth>innerWidth)problems.push('水平溢出')
    return problems
   })
@@ -178,7 +178,7 @@ async function check(width,height,offline=false){
  await p.locator('.menu>button').last().click()
  await p.locator('.replay').click()
  await p.locator(offline?'.festival':'.s-hero').waitFor()
- console.log(width,height,offline?'离线':'网页','22 镜已遍历')
+ console.log(width,height,offline?'离线':'网页','23 镜已遍历')
  await p.close()
 }
 try{
