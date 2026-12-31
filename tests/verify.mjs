@@ -8,6 +8,23 @@ const server=await preview({preview:{port:0,host:'127.0.0.1',open:false},logLeve
 const base='http://127.0.0.1:'+server.httpServer.address().port+'/'
 const errors=[]
 mkdirSync('output/checks',{recursive:true})
+/** 验证演播与目录里的地名都在可视区，且地名和点位本身均可命中正确的按钮。 */
+async function checkAtlas(map){
+ const pins=map.locator('.location')
+ assert.equal(await pins.count(),17)
+ assert.deepEqual(await pins.evaluateAll(buttons=>buttons.flatMap(button=>{
+  const r=button.getBoundingClientRect()
+  const bad=[button,button.querySelector('i')].some(node=>{
+   const box=node.getBoundingClientRect()
+   return !button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+  })
+  const overlap=buttons.some(other=>{
+   const q=other.getBoundingClientRect()
+   return other!==button&&q.left<r.right-.5&&q.right>r.left+.5&&q.top<r.bottom-.5&&q.bottom>r.top+.5
+  })
+  return bad||overlap||getComputedStyle(button).opacity!=='1'?[button.innerText]:[]
+ })),[])
+}
 /** 逐个视口核对字幕、资料与操控边界，离线页禁止网络。 */
 async function check(width,height,offline=false){
  const p=await browser.newPage({viewport:{width,height},offline,hasTouch:width<600,isMobile:width<600})
@@ -95,11 +112,33 @@ async function check(width,height,offline=false){
  await p.locator('.s-metric').waitFor()
  await p.getByLabel('目录',{exact:true}).click()
  await p.locator('.menuTitle').getByText('项目分布').click()
-   await p.locator('.point4').click()
-   await p.locator('.s-copper').waitFor()
-   await p.getByLabel('项目分布',{exact:true}).click()
-   await p.locator('.menuTitle').getByText('镜头目录').click()
-   await p.locator('.menu>button').last().click()
+ const map=p.locator('.atlas')
+ await checkAtlas(map)
+ for(const place of ['营口','秦皇岛','邯郸','青岛','日照','南京','常州','芜湖','信阳','罗源','泉州','防城港']){
+  const label=map.getByText(place,{exact:true})
+  if(width<600)await label.tap()
+  else await label.click()
+  assert((await map.locator('.project-info strong').innerText()).startsWith(place+' · '))
+  if(place==='青岛'){
+   assert.equal(await map.locator('p').innerText(),'炼钢物流、铁包识别管控、钢包识别')
+   await p.screenshot({path:'output/checks/map-'+width+'.jpg',quality:90})
+  }
+ }
+ for(const [place,id] of [['宝山','bao'],['湛江','zhan'],['韩城','long'],['江阴','cheng'],['贵溪','copper']]){
+  await map.getByText(place,{exact:true}).click()
+  await p.locator('.s-'+id).waitFor()
+  await p.getByLabel('项目分布',{exact:true}).click()
+ }
+ await p.getByLabel('关闭目录').click()
+ await p.locator('input[type=range]').evaluate(el=>{el.value=149;el.dispatchEvent(new Event('input',{bubbles:true}))})
+ const finale=p.locator('.atlas-preview')
+ await checkAtlas(finale)
+ const box=await finale.boundingBox(),copy=await p.locator('.copy').boundingBox()
+ assert(width<=height?copy.y+copy.height<=box.y:copy.x+copy.width<=box.x,'分布图与案例文案相交 '+width)
+ await p.screenshot({path:'output/checks/finale-'+width+'.jpg',quality:92})
+ await finale.locator('.key b').click()
+ await p.locator('.menuTitle').getByText('镜头目录').click()
+ await p.locator('.menu>button').last().click()
  await p.locator('.replay').click()
  await p.locator(offline?'.festival':'.s-hero').waitFor()
  console.log(width,height,offline?'离线':'网页','22 镜已遍历')

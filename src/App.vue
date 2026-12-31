@@ -4,15 +4,13 @@ import gsap from 'gsap'
 import FilmCover from './FilmCover.vue'
 import NewYear from './NewYear.vue'
 import Hook from './Hook.vue'
+import ProjectAtlas from './ProjectAtlas.vue'
+import {featured,type ProjectSite} from './projects'
 import {lexicon,chapters,shots,starts,duration,picture,media} from './story'
 
 const Workshop=defineAsyncComponent(()=>import('./Workshop.vue'))
 const glossary=ref(false),mapOpen=ref(false)
-const sites=[
- [121.4,31.4,'宝钢基地'],[110.36,21.27,'湛江钢铁'],[110.44,35.48,'龙门钢铁'],[120.27,31.91,'兴澄特钢'],[117.21,28.29,'江铜贵溪']
-] as const
-/** 按城市中心经纬度换算相对位置，仅用于选择案例。 */
-function pin(i:number){return {left:((sites[i][0]-107)/18*100)+'%',top:((39-sites[i][1])/21*100)+'%'}}
+const selection=ref<ProjectSite>()
 const enabled=(window as Window & {MR_NEW_YEAR?:boolean}).MR_NEW_YEAR!==false
 const intro=ref(enabled),index=ref(0),elapsed=ref(0),playing=ref(true),menu=ref(false),zoom=ref('')
 // 只有片尾选看才在每个镜头结束时停留，演播中跳转始终沿用播放或暂停状态。
@@ -35,8 +33,21 @@ const highlights: Record<string,string[]> = {
  watch:['提前 93 秒发出提醒','第三次核查，确认已出完','第五次核查，核对吊离与包号'],
  future:['追踪每一钩吊运','关联等待时间和温降','探索单炉成本核算']
 }
-const places=['宝山','湛江','韩城','江阴','贵溪']
-const caseIds=['bao','zhan','long','cheng','copper']
+// 借用贵溪的最后三秒，仅覆盖照片区域，原有案例数据、配乐和章节时间不动。
+const atlasTime=computed(()=>shot.value.id==='copper'?elapsed.value-shot.value.seconds+3:-1)
+const atlasOpacity=computed(()=>atlasTime.value<0?0:reduced?1:Math.min(1,atlasTime.value/.32))
+/** 从目录或演播画面查看项目，保留进入前的暂停状态与播放进度。 */
+function openAtlas(site?:ProjectSite){
+ selection.value=site??featured.find(item=>item.shot===shot.value.id)
+ menu.value=true
+ glossary.value=false
+ mapOpen.value=true
+}
+/** 五个有镜头的项目直接跳转，其余地点留在地图中显示业务。 */
+function selectProject(site:ProjectSite){
+ if(site.shot)jump(shots.findIndex(s=>s.id===site.shot))
+ else openAtlas(site)
+}
 const apps=['iron','logistics','data','temperature','stop','watch','future']
 /** 纯硬件及包号识别使用劭行，含软件的系统、案例和展望使用钢灵。 */
 const hardware=computed(()=>shot.value.chapter===1||shot.value.id==='bao')
@@ -319,9 +330,12 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
     <button v-if="shot.id!=='tag'||progress>=.3" class="installed" @click="zoom=shot.detail!"><img :src="picture(shot.detail!)" alt="应用"><span>{{shot.id==='tag'?'钢包实装':'定位大屏'}} ↗</span></button>
   </div>
   <div v-else class="art backdrop">
-    <img class="pan" :src="picture(shot.image)" :alt="shot.label">
+    <img class="pan" :src="picture(shot.image)" :alt="shot.label" :style="{opacity:1-atlasOpacity}">
     <img v-if="shot.id==='profile'" class="secondcut" :class="{visible:progress>.48}" :src="picture('heat')" alt="钢厂喷溅工况">
     <template v-if="shot.id==='hero'"><div class="beacon b1"></div><div class="beacon b2"></div></template>
+  </div>
+  <div v-if="atlasTime>=0" class="atlas-preview" :style="{opacity:atlasOpacity}" @click="openAtlas()">
+   <ProjectAtlas :seconds="atlasTime" @select="selectProject"/>
   </div>
   <div class="copy">
    <div class="overline">{{shot.label}}</div>
@@ -329,8 +343,8 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
    <p class="line">{{shot.line}}</p>
    <div class="stat" v-if="shot.figure"><strong>{{shot.figure}}</strong><b>{{shot.unit}}</b><span>{{shot.notes}}</span></div>
    <div v-if="shot.chapter===4" class="places" aria-label="项目位置">
-    <button v-for="(place,i) in places" :key="place" :aria-current="caseIds[i]===shot.id" @click="jump(shots.findIndex(s=>s.id===caseIds[i]))">{{place}}</button>
-    <button aria-label="项目分布" title="项目分布" @click="menu=true;mapOpen=true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22Q4 14 4 9a8 8 0 0 1 16 0q0 5-8 13Z"/><circle cx="12" cy="9" r="3"/></svg></button>
+    <button v-for="site in featured" :key="site.place" :aria-current="site.shot===shot.id" @click="selectProject(site)">{{site.place}}</button>
+    <button aria-label="项目分布" title="项目分布" @click="openAtlas()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22Q4 14 4 9a8 8 0 0 1 16 0q0 5-8 13Z"/><circle cx="12" cy="9" r="3"/></svg></button>
    </div>
    <button v-if="['dual','metric','temperature','future'].includes(shot.id)" class="dictionary" @click="glossary=true;menu=true">钢灵词典 <span>＋</span></button>
    <div class="minor" v-if="['hook','metric','rail','dual'].includes(shot.id)">{{shot.notes}}</div>
@@ -362,14 +376,20 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
   <button class="position" @click="menu=true">{{String(index+1).padStart(2,'0')}}　{{chapters[shot.chapter]}}</button>
  </footer>
  <div class="overlay" v-if="menu" @click.self="menu=false;glossary=false">
-  <div class="menu" role="dialog" aria-label="镜头目录"><div class="menuTitle"><div><button :aria-current="!glossary&&!mapOpen" @click="glossary=false;mapOpen=false">镜头目录</button><button :aria-current="glossary" @click="glossary=true;mapOpen=false">钢灵词典</button><button :aria-current="mapOpen" @click="glossary=false;mapOpen=true">项目分布</button></div><button @click="menu=false;glossary=false" aria-label="关闭目录">×</button></div>
+  <div class="menu" :class="{'map-menu':mapOpen}" role="dialog" aria-label="镜头目录"><div class="menuTitle"><div><button :aria-current="!glossary&&!mapOpen" @click="glossary=false;mapOpen=false">镜头目录</button><button :aria-current="glossary" @click="glossary=true;mapOpen=false">钢灵词典</button><button :aria-current="mapOpen" @click="openAtlas()">项目分布</button></div><button @click="menu=false;glossary=false" aria-label="关闭目录">×</button></div>
    <div class="atlas" v-if="mapOpen">
-    <p>点击城市，查看项目</p>
-    <div class="gridmap">
-     <span class="north">↑ 北</span>
-     <button v-for="(site,i) in sites" :key="site[2]" :style="pin(i)" :class="'point point'+i" :aria-current="caseIds[i]===shot.id" @click="jump(shots.findIndex(s=>s.id===caseIds[i]))"><span>{{places[i]}} · {{site[2]}}</span></button>
+    <ProjectAtlas :active="selection?.place" @select="selectProject"/>
+    <div class="project-info" aria-live="polite">
+     <template v-if="selection">
+      <strong>{{selection.place}} · {{selection.company}}</strong>
+      <p>{{selection.work}}</p>
+     </template>
+     <template v-else>
+      <strong>从钢铁到铜冶炼</strong>
+      <p>点金色地名跳转案例，点蓝色地名查看项目。</p>
+     </template>
     </div>
-    <small>按城市中心经纬度标示相对位置，不代表厂区坐标。</small>
+    <small>按城市或区县中心示意相对位置，不代表厂区坐标。</small>
    </div>
    <template v-else-if="glossary">
     <button class="term" v-for="([name,meaning,id]) in lexicon" :key="name" @click="jump(shots.findIndex(s=>s.id===id))"><b>{{name}}　↗</b><span>{{meaning}}</span></button>
