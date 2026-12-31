@@ -17,6 +17,10 @@
 
 新增地点使用[阿里云 DataV 地理工具](https://datav.aliyun.com/portal/school/atlas/area_selector)行政区划数据中的中心点，取小数点后两位。罗源按县中心，其余新增地点按市中心。图中线条指向地名标签，不表示物流线路。坐标随代码保存，运行时不联网。
 
+内部预览底图取自 [DataV.GeoAtlas](https://help.aliyun.com/zh/datav/datav-7-0/user-guide/datav-geoatlas-widgets/) 的高德开放平台数据。[全国边界](https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json)含 34 个省级行政区及海域界线，南海附图复用全国数据。长三角叠加苏皖浙相关市界和江阴、宝山边界。接口路径为 `areas_v3/bound/` 下的 `320000_full.json`、`340000_full.json`、`330000_full.json`、`320281.json` 和 `310113.json`。
+
+src/atlas.json 的 country 与 delta 由上述多边形各环按 src/atlas.ts 的 project 函数逐点投影，坐标保留两位小数，每环闭合为 SVG 路径。更新边界时保留区划代码、名称、全部岛屿及海域界线，复查项目定位和附图。地图仅用于内部预览，尚未确认对外宣传授权或办理地图审核。公开发布前应核对[源数据用途](https://datav.aliyun.com/portal/school/atlas/area_selector)和[地图使用要求](https://ghzyj.sh.gov.cn/hyxw/20230222/c97d40c87fc84a0f8cd414a6bf2b8fb9.html)，按需更换获授权底图并履行审核。
+
 ## 公司、产品和项目
 
 |画面或文件|来源及口径|

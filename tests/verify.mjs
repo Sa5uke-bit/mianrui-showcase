@@ -8,22 +8,41 @@ const server=await preview({preview:{port:0,host:'127.0.0.1',open:false},logLeve
 const base='http://127.0.0.1:'+server.httpServer.address().port+'/'
 const errors=[]
 mkdirSync('output/checks',{recursive:true})
-/** 验证演播与目录里的地名都在可视区，且地名和点位本身均可命中正确的按钮。 */
-async function checkAtlas(map){
- const pins=map.locator('.location')
- assert.equal(await pins.count(),17)
- assert.deepEqual(await pins.evaluateAll(buttons=>buttons.flatMap(button=>{
-  const r=button.getBoundingClientRect()
-  const bad=[button,button.querySelector('i')].some(node=>{
-   const box=node.getBoundingClientRect()
-   return !button.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2))
+/** 检查底图、点位和可见地名。相邻点保留地理位置，手机可用下方地名栏精确点选。 */
+async function checkAtlas(map,local=false){
+ const pins=map.locator('.mark')
+ assert.equal(await pins.count(),local?5:17)
+ assert.equal(await map.locator('.inset').count(),local?0:1)
+ assert.equal(await map.locator('.land path:not(.district,.selected-area)').count(),35)
+ assert.equal(await map.locator('.mark .label').count(),5)
+ assert.deepEqual(await pins.evaluateAll(nodes=>nodes.flatMap(node=>{
+  const label=node.querySelector('.label')
+  const point=node.querySelector('.spot').getBoundingClientRect()
+  const plot=node.closest('.plot').getBoundingClientRect()
+  const outside=point.left<plot.left||point.top<plot.top||point.bottom>plot.bottom||point.right>plot.right
+  if(outside||getComputedStyle(node).opacity!=='1')return [node.dataset.place]
+  if(!label)return []
+  const r=label.getBoundingClientRect()
+  const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)
+  const overlap=nodes.some(other=>{
+   const q=other.querySelector('.label')?.getBoundingClientRect()
+   return q&&other!==node&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top
   })
-  const overlap=buttons.some(other=>{
-   const q=other.getBoundingClientRect()
-   return other!==button&&q.left<r.right-.5&&q.right>r.left+.5&&q.top<r.bottom-.5&&q.bottom>r.top+.5
-  })
-  return bad||overlap||getComputedStyle(button).opacity!=='1'?[button.innerText]:[]
+  return !node.contains(hit)||overlap?[node.dataset.place]:[]
  })),[])
+}
+/** 用实际屏幕坐标点击圆心，特别验证常州与江阴的光晕相交时各自选对地点。 */
+async function checkSpots(page,map){
+ const cases={宝山:'bao',湛江:'zhan',韩城:'long',江阴:'cheng',贵溪:'copper'}
+ const names=await map.locator('.mark').evaluateAll(nodes=>nodes.map(node=>node.dataset.place))
+ for(const name of names){
+  const rect=await map.locator('[data-place="'+name+'"] .spot').boundingBox()
+  await page.mouse.click(rect.x+rect.width/2,rect.y+rect.height/2)
+  if(cases[name]){
+   await page.locator('.s-'+cases[name]).waitFor()
+   await page.getByLabel('项目分布',{exact:true}).click()
+  }else assert.equal(await map.locator('h2').innerText(),name)
+ }
 }
 /** 逐个视口核对字幕、资料与操控边界，离线页禁止网络。 */
 async function check(width,height,offline=false){
@@ -112,23 +131,39 @@ async function check(width,height,offline=false){
  await p.locator('.s-metric').waitFor()
  await p.getByLabel('目录',{exact:true}).click()
  await p.locator('.menuTitle').getByText('项目分布').click()
- const map=p.locator('.atlas')
+ const map=p.locator('.map-menu .atlas')
  await checkAtlas(map)
+ if(offline||width===390||width===320)await checkSpots(p,map)
  for(const place of ['营口','秦皇岛','邯郸','青岛','日照','南京','常州','芜湖','信阳','罗源','泉州','防城港']){
-  const label=map.getByText(place,{exact:true})
+  const label=map.locator('.site-nav button').filter({hasText:place})
   if(width<600)await label.tap()
   else await label.click()
-  assert((await map.locator('.project-info strong').innerText()).startsWith(place+' · '))
+  assert.equal(await map.locator('.project-info h2').innerText(),place)
+  assert(await map.locator('.selected-area').getAttribute('data-region'))
   if(place==='青岛'){
    assert.equal(await map.locator('p').innerText(),'炼钢物流、铁包识别管控、钢包识别')
    await p.screenshot({path:'output/checks/map-'+width+'.jpg',quality:90})
   }
  }
  for(const [place,id] of [['宝山','bao'],['湛江','zhan'],['韩城','long'],['江阴','cheng'],['贵溪','copper']]){
-  await map.getByText(place,{exact:true}).click()
+  await map.locator('[data-place="'+place+'"] .label').click()
   await p.locator('.s-'+id).waitFor()
   await p.getByLabel('项目分布',{exact:true}).click()
  }
+ await map.locator('.region').click()
+ await checkAtlas(map,true)
+ for(const [place,region] of [['南京','南京市'],['芜湖','芜湖市'],['宝山','宝山区'],['江阴','江阴市'],['常州','常州市']]){
+  const city=map.locator('[data-place="'+place+'"] .label')
+  if(width<600)await city.tap()
+  else await city.click()
+  assert.equal(await map.locator('.selected-area').getAttribute('data-region'),region)
+  assert.equal(await map.locator('.project-info h2').innerText(),place)
+ }
+ await p.screenshot({path:'output/checks/delta-'+width+'.jpg',quality:92})
+ await map.locator('.region').click()
+ assert.equal(await map.locator('.site-nav button').count(),17)
+ assert.equal(await map.locator('.project-info h2').innerText(),'常州')
+ assert.equal(await map.locator('.selected-area').getAttribute('data-region'),'江苏省')
  await p.getByLabel('关闭目录').click()
  await p.locator('input[type=range]').evaluate(el=>{el.value=149;el.dispatchEvent(new Event('input',{bubbles:true}))})
  const finale=p.locator('.atlas-preview')
@@ -136,7 +171,9 @@ async function check(width,height,offline=false){
  const box=await finale.boundingBox(),copy=await p.locator('.copy').boundingBox()
  assert(width<=height?copy.y+copy.height<=box.y:copy.x+copy.width<=box.x,'分布图与案例文案相交 '+width)
  await p.screenshot({path:'output/checks/finale-'+width+'.jpg',quality:92})
- await finale.locator('.key b').click()
+ await finale.locator('.expand-map').click()
+ await map.locator('.region').waitFor()
+ await p.screenshot({path:'output/checks/national-'+width+'.jpg',quality:92})
  await p.locator('.menuTitle').getByText('镜头目录').click()
  await p.locator('.menu>button').last().click()
  await p.locator('.replay').click()

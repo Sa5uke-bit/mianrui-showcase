@@ -43,7 +43,7 @@ function openAtlas(site?:ProjectSite){
  glossary.value=false
  mapOpen.value=true
 }
-/** 五个有镜头的项目直接跳转，其余地点留在地图中显示业务。 */
+/** 主案例跳转原片，演播中选到补充地点时进入全国图详情。 */
 function selectProject(site:ProjectSite){
  if(site.shot)jump(shots.findIndex(s=>s.id===site.shot))
  else openAtlas(site)
@@ -335,7 +335,7 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
     <template v-if="shot.id==='hero'"><div class="beacon b1"></div><div class="beacon b2"></div></template>
   </div>
   <div v-if="atlasTime>=0" class="atlas-preview" :style="{opacity:atlasOpacity}" @click="openAtlas()">
-   <ProjectAtlas :seconds="atlasTime" @select="selectProject"/>
+   <ProjectAtlas :seconds="atlasTime" @select="selectProject" @expand="openAtlas()"/>
   </div>
   <div class="copy">
    <div class="overline">{{shot.label}}</div>
@@ -377,20 +377,7 @@ onBeforeUnmount(()=>{clearTimeout(waitTimer);playRequest++;cancelAnimationFrame(
  </footer>
  <div class="overlay" v-if="menu" @click.self="menu=false;glossary=false">
   <div class="menu" :class="{'map-menu':mapOpen}" role="dialog" aria-label="镜头目录"><div class="menuTitle"><div><button :aria-current="!glossary&&!mapOpen" @click="glossary=false;mapOpen=false">镜头目录</button><button :aria-current="glossary" @click="glossary=true;mapOpen=false">钢灵词典</button><button :aria-current="mapOpen" @click="openAtlas()">项目分布</button></div><button @click="menu=false;glossary=false" aria-label="关闭目录">×</button></div>
-   <div class="atlas" v-if="mapOpen">
-    <ProjectAtlas :active="selection?.place" @select="selectProject"/>
-    <div class="project-info" aria-live="polite">
-     <template v-if="selection">
-      <strong>{{selection.place}} · {{selection.company}}</strong>
-      <p>{{selection.work}}</p>
-     </template>
-     <template v-else>
-      <strong>从钢铁到铜冶炼</strong>
-      <p>点金色地名跳转案例，点蓝色地名查看项目。</p>
-     </template>
-    </div>
-    <small>按城市或区县中心示意相对位置，不代表厂区坐标。</small>
-   </div>
+   <ProjectAtlas v-if="mapOpen" :initial="selection" @select="selectProject"/>
    <template v-else-if="glossary">
     <button class="term" v-for="([name,meaning,id]) in lexicon" :key="name" @click="jump(shots.findIndex(s=>s.id===id))"><b>{{name}}　↗</b><span>{{meaning}}</span></button>
    </template>

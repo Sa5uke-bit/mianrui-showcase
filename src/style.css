@@ -237,25 +237,16 @@ h1 em{font-style:normal;color:var(--blue);background:linear-gradient(95deg,#0557
 }
 .menuTitle div{gap:clamp(8px,2vw,24px)}.menuTitle div button{font-size:clamp(14px,4vw,18px)}
 .places svg{vertical-align:middle}
-.atlas-preview{position:absolute;inset:4% 4% 4% 46%;box-shadow:0 12px 32px #05407625;border-radius:16px}
-.map-menu{padding-inline:clamp(10px,3vw,30px);padding-bottom:1em}
+.atlas-preview{position:absolute;inset:1% 2.5% 1% 45%;cursor:pointer}
 .menuTitle{z-index:1}
-.project-info{margin:1.2em 0 .75em;padding-left:1em;border-left:3px solid #0878ea;line-height:1.5}
-.project-info strong{font-size:clamp(16px,4.5vw,20px)}
-.project-info p{margin:.3em 0 0;color:#275276;font-size:clamp(14px,3.8vw,16px)}
-.atlas small{display:block;color:#466380;margin:0}
+.map-menu{padding:0;width:100%;display:flex;flex-direction:column;background:radial-gradient(ellipse at 71% 45%,#d7eeff 0%,#f1faff 48%,#fff 85%)}
+.map-menu .menuTitle{flex:none;padding:clamp(5px,1.4dvh,24px) 5vw;background:#ffffffdb;border-bottom:1px solid #b3d5ec75}
 @media(max-aspect-ratio:1/1){
- .atlas-preview{inset:auto 3% 1%;height:48%}
+ .atlas-preview{inset:auto 2% 1%;height:48%}
+ .map-menu .menuTitle{padding:calc(5px + env(safe-area-inset-top)) 4vw 5px}
 }
-@media(max-height:700px){
- .map-menu .menuTitle{padding:6px 0}
- .project-info{margin:.7em 0;font-size:14px}
- .atlas small{font-size:12px}
-}
-@media(max-height:550px) and (orientation:landscape){
- .map-menu{width:100%;padding-bottom:0}
- .atlas{display:grid;grid-template-columns:58% 1fr;column-gap:4%;align-content:center}
- .map-menu .atlas-map{grid-row:1/3;height:calc(100dvh - 62px)}
- .project-info{align-self:end}
+@media(max-height:520px) and (orientation:landscape){
+ .map-menu .menuTitle{padding:2px 4vw}
+ .map-menu .menuTitle button{height:36px;font-size:14px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
