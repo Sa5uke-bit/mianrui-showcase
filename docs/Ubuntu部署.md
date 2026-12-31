@@ -4,24 +4,25 @@
 
 ## 现有云主机的本机和公网预览
 
-2026-12-31（服务器北京时间）已按内部验证范围部署 main 的 dad7591，本机入口监听 `127.0.0.1:8088`。由已有 systemd 管理的 Nginx 提供静态文件。现场配置 `/etc/nginx/conf.d/mianrui-showcase.conf` 使用 `listen 127.0.0.1:8088;`。**不要用仓库中监听所有网卡的示例覆盖此配置。** 公网 IP 随机路径预览已恢复。
+2026-12-31 北京时间 12:22，原公网链接和本机预览更新到 `mianrui-showcase/sasuke` 的 `1c6ed9f`。原 `main` 工作区仍在 `~/mianrui-showcase`，上一版 `dad7591` 可通过 previous 回退。新版源码使用独立 Git 工作区 `~/mianrui-showcase-preview`。本机入口监听 `127.0.0.1:8088`。由已有 systemd 管理的 Nginx 提供静态文件。现场配置 `/etc/nginx/conf.d/mianrui-showcase.conf` 使用 `listen 127.0.0.1:8088;`。**不要用仓库中监听所有网卡的示例覆盖此配置。** 公网 IP 随机路径预览已恢复。
 
 2026-12-31 北京时间 02:02 曾关闭公网入口，10:09 按用户要求恢复独立配置 `/etc/nginx/conf.d/mianrui-showcase-ip.conf`。Nginx 在 80 端口按公网 IP 和原随机路径提供静态文件，原二维码可继续使用。直接访问 IP 根路径返回 404。该 HTTP 链接没有登录验证，获得完整地址即可访问，请限定内部分享范围。完整地址与二维码不入库。
 
 服务器已有 GitHub SSH 身份可读取本仓库。沿用部署用户登录并在服务器检查现状即可，无需重新克隆、安装或新增密钥。
 
 ```bash
-cd "$HOME/mianrui-showcase"
+cd "$HOME/mianrui-showcase-preview"
 git status -sb
+git rev-parse HEAD
 readlink /var/www/mianrui-showcase/current
 ss -lnt 'sport = :8088'
 curl -fsSI http://127.0.0.1:8088/
 ```
 
-本机预览更新沿用当前 Node 和限额构建，先确认 main 是计划发布的版本，再在服务器执行。构建任务结束后仅 Nginx 提供网页。
+当前云主机的公网与本机入口共用 current。再次发布前先核对要部署的分支和远端提交。以下命令从个人分支更新两个入口，构建结束后仅 Nginx 提供网页。原目录从 main 更新，未合并时可能切回旧版。
 
 ```bash
-cd "$HOME/mianrui-showcase" &&
+cd "$HOME/mianrui-showcase-preview" &&
 . "$HOME/.nvm/nvm.sh" &&
 nvm use 26.15.0 &&
 RAYON_NUM_THREADS=1 npm_config_maxsockets=6 systemd-run --user --scope --quiet -p MemoryMax=384M -p CPUQuota=70% nice -n 12 bash scripts/update.sh
@@ -71,7 +72,7 @@ curl -fsSI -H 'Range: bytes=0-1023' http://127.0.0.1:8088/media/rail.mp4
 
 ## 日常更新
 
-在已配置的服务器上运行以下命令。无需常驻 Node.js 或保持 SSH 连接。
+当前云主机按上方限额命令更新。其他跟踪 main 的环境使用以下命令。无需常驻 Node.js 或保持 SSH 连接。
 
 ```bash
 cd "$HOME/mianrui-showcase" && bash scripts/update.sh
@@ -82,7 +83,7 @@ cd "$HOME/mianrui-showcase" && bash scripts/update.sh
 ## 回退与核对
 
 ```bash
-cd "$HOME/mianrui-showcase"
+cd "$HOME/mianrui-showcase-preview"  # 其他环境换成实际工作区
 readlink /var/www/mianrui-showcase/current
 readlink /var/www/mianrui-showcase/previous
 bash scripts/update.sh --rollback
@@ -90,6 +91,6 @@ bash scripts/update.sh --rollback
 
 第二次成功发布后才有上一版。回退只改变网页指向，Git 分支不变。构建失败时原页面保留，修复后重新执行更新即可。脚本保留历史目录，定期核对磁盘占用。若使用自定义 SITE_DIR，首次更新、后续更新、回退与 Nginx 根目录必须一致。
 
-试看时按底部主片时间核对。00:24 看铁路实拍是否运动，00:41 拖动数字车间，01:20 核对一包双迹，01:59 逐个核对项目与数字，02:30 测试单侧遮挡，片尾试自由探索和重新播放。业务结论另按 [素材来源](../reference.md) 与项目原始记录核实。
+试看时按底部主片时间核对。00:07 看岗位协查，00:20 核对一包双迹，00:51 对照交接与回查，01:10 拖动数字车间，01:45 看铁路实拍是否运动，01:59 逐个核对项目与数字，02:27 查看全国图，02:30 测试单侧遮挡，片尾试五问选看、自由探索和重新播放。业务结论另按 [素材来源](../reference.md) 与项目原始记录核实。
 
 参考 [Nginx 静态内容配置](https://nginx.org/en/docs/beginners_guide.html) 与 [npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/)。
